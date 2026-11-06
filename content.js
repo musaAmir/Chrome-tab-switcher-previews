@@ -490,10 +490,12 @@ function handleGlobalKeydown(e) {
 
 // Handle global keyup when switcher is open
 function handleGlobalKeyup(e) {
-  if (e.key === 'Control') ctrlPressed = false;
-  if (e.key === 'Meta') metaPressed = false;
-  if (e.key === 'Shift') shiftPressed = false;
-  if (e.key === 'Alt') altPressed = false;
+  // Read the event's own flags: a tracked flag goes stale when a keyup is swallowed
+  // (context menu, OS shortcut) and would then block the release check below
+  ctrlPressed = e.ctrlKey;
+  metaPressed = e.metaKey;
+  shiftPressed = e.shiftKey;
+  altPressed = e.altKey;
 
   if (!switcherVisible) return;
 
