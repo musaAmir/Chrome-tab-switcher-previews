@@ -129,6 +129,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     try {
       if (request.action === "ping") {
         sendResponse({ success: true });
+      } else if (request.action === "frameSwitcherKey") {
+        const filteredTabs = getFilteredTabs();
+        if (request.key === 'escape') {
+          hideSwitcher();
+        } else if (switcherVisible && filteredTabs[selectedIndex]) {
+          switchToTab(filteredTabs[selectedIndex].id);
+        }
+        sendResponse({ success: true });
       } else if (request.action === "toggleSwitcher") {
         currentTabs = request.tabs || [];
         currentTabId = request.currentTabId;

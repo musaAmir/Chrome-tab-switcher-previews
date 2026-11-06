@@ -339,6 +339,36 @@ async function ensureContentScript(tabId) {
   }
 }
 
+// Key events inside an iframe never reach the top-level content script, so with focus in an
+// iframe the modifier release and Escape would be missed. Listen in the frames while the switcher is open.
+function watchFramesForSwitcherKeys(tabId) {
+  chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    injectImmediately: true,
+    func: () => {
+      // One listener per frame: it stays until a key arrives, and a leftover one still works next time
+      if (window === window.top || window.tabSwitcherWatchingKeys) return;
+      window.tabSwitcherWatchingKeys = true;
+      const finish = (key) => {
+        window.tabSwitcherWatchingKeys = false;
+        document.removeEventListener('keyup', onKeyup, true);
+        document.removeEventListener('keydown', onKeydown, true);
+        chrome.runtime.sendMessage({ action: "frameSwitcherKey", key });
+      };
+      const onKeyup = (e) => {
+        if (!['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        finish('modifierReleased');
+      };
+      const onKeydown = (e) => {
+        if (e.key === 'Escape') finish('escape');
+      };
+      document.addEventListener('keyup', onKeyup, true);
+      document.addEventListener('keydown', onKeydown, true);
+    }
+  }).catch(() => {});
+}
+
 // Toggle the tab switcher
 async function toggleTabSwitcher(direction = "forward") {
   try {
@@ -421,6 +451,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   } else if (request.action === "switcherShown") {
     // Switcher is now visible - don't capture screenshots
     switcherVisible = true;
+    if (sender.tab) watchFramesForSwitcherKeys(sender.tab.id);
+    sendResponse({ success: true });
+  } else if (request.action === "frameSwitcherKey") {
+    chrome.tabs.sendMessage(sender.tab.id, { action: "frameSwitcherKey", key: request.key }, { frameId: 0 }).catch(() => {});
     sendResponse({ success: true });
   } else if (request.action === "switcherHidden") {
     // Switcher is now hidden - can capture screenshots again
