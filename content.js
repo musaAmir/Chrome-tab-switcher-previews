@@ -583,6 +583,7 @@ document.addEventListener('keyup', handleGlobalKeyup, true);
 let peekVisible = false;
 let peekHost = null;
 let peekShadowRoot = null;
+const PEEK_FRAME_NAME = 'tab-switcher-peek-frame';
 
 function isPeekModifierHeld(e) {
   switch (currentSettings.peekModifier) {
@@ -918,7 +919,7 @@ async function openPeek(url, title) {
         <div class="peek-loading" id="peek-loading">
           <div class="peek-loading-bar"></div>
         </div>
-        <iframe class="peek-iframe" id="peek-iframe" loading="eager"></iframe>
+        <iframe class="peek-iframe" id="peek-iframe" name="${PEEK_FRAME_NAME}" loading="eager"></iframe>
       </div>
     </div>
   `;
@@ -955,32 +956,29 @@ async function openPeek(url, title) {
     showPeekError(fallbackUrl, true);
   }
 
-  function detectBlockedEmbedFrame() {
+  // Chrome's "refused to connect" page can't be read from here and fires no error event,
+  // so ask the background whether it can reach the frame.
+  async function isEmbedBlocked() {
     try {
-      const frameUrl = iframe.contentWindow?.location?.href || '';
-      const frameTitle = (iframe.contentDocument?.title || '').toLowerCase();
-      const frameText = (iframe.contentDocument?.body?.innerText || '').toLowerCase();
-
-      if (frameUrl.startsWith('chrome-error://')) {
-        return true;
-      }
-
-      return frameTitle.includes('refused to connect') ||
-        frameText.includes('refused to connect') ||
-        frameText.includes('err_blocked_by_response') ||
-        frameText.includes('x-frame-options') ||
-        frameText.includes('content security policy');
+      const response = await chrome.runtime.sendMessage({ action: "isFrameReachable", frameName: PEEK_FRAME_NAME });
+      return response?.reachable === false;
     } catch (error) {
       return false;
     }
   }
 
-  iframe.addEventListener('load', () => {
+  let embedChecked = false;
+
+  iframe.addEventListener('load', async () => {
     loading.classList.add('loaded');
 
-    if (detectBlockedEmbedFrame()) {
-      fallbackToPeekPopup(url);
-      return;
+    // Only the first load: later ones are the user clicking around inside the peek
+    if (!embedChecked) {
+      embedChecked = true;
+      if (await isEmbedBlocked()) {
+        fallbackToPeekPopup(url);
+        return;
+      }
     }
 
     // Try to read the iframe's current URL (works for same-origin navigations)
@@ -1019,15 +1017,6 @@ async function openPeek(url, title) {
 
   // Set src after attaching to DOM
   iframe.src = url;
-
-  // After a timeout, if iframe is still "loading", check if it might be blocked
-  setTimeout(() => {
-    if (!peekVisible || peekFallbackShown) return;
-
-    if (detectBlockedEmbedFrame()) {
-      fallbackToPeekPopup(url);
-    }
-  }, 5000);
 
   // Close on backdrop click
   backdrop.addEventListener('click', (e) => {

@@ -464,6 +464,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       .then(() => sendResponse({ success: true }))
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
+  } else if (request.action === "isFrameReachable") {
+    // Scripts can run in every frame except Chrome's error page, which is what a frame that
+    // refused to be embedded shows. window.name survives the navigation, so it identifies our frame.
+    chrome.scripting.executeScript({
+      target: { tabId: sender.tab.id, allFrames: true },
+      injectImmediately: true,
+      func: () => window.name
+    })
+      .then(results => sendResponse({ reachable: results.some(r => r.result === request.frameName) }))
+      .catch(() => sendResponse({ reachable: true }));
+    return true;
   } else if (request.action === "switcherShown") {
     // Switcher is now visible - don't capture screenshots
     switcherVisible = true;
