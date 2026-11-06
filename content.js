@@ -13,6 +13,10 @@ let metaPressed = false;
 let shiftPressed = false;
 let altPressed = false;
 
+// When the last modifier was let go, to spot a shortcut released before the switcher opened
+let lastModifierReleaseAt = 0;
+const QUICK_TAP_WINDOW_MS = 2000;
+
 // Safety timeout to auto-close switcher if stuck
 let safetyTimeout = null;
 const SAFETY_TIMEOUT_MS = 10000; // 10 seconds max
@@ -149,7 +153,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           } else {
             selectedIndex = currentTabs.length > 1 ? currentTabs.length - 1 : 0;
           }
-          await showSwitcher();
+          if (modifierAlreadyReleased()) {
+            // Fast tap or slow service worker wake-up: no keyup is coming, so act on the release now
+            if (currentTabs[selectedIndex]) switchToTab(currentTabs[selectedIndex].id);
+          } else {
+            await showSwitcher();
+          }
         }
         sendResponse({ success: true });
       }
@@ -160,6 +169,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   })();
   return true;
 });
+
+function modifierAlreadyReleased() {
+  return !ctrlPressed && !metaPressed && !altPressed && !shiftPressed &&
+    Date.now() - lastModifierReleaseAt < QUICK_TAP_WINDOW_MS;
+}
 
 // Get the effective theme (resolve 'system' to actual theme)
 function getEffectiveTheme() {
@@ -217,10 +231,9 @@ function getThemeStyles() {
 // Create and show the switcher overlay
 async function showSwitcher() {
   if (switcherVisible) return;
-  cleanupZombies();
 
-  await loadSettings();
-
+  // Set before the first await so a second toggle can't build a second overlay,
+  // and a modifier release during the await isn't missed
   switcherVisible = true;
   searchQuery = "";
 
@@ -234,6 +247,10 @@ async function showSwitcher() {
   }, SAFETY_TIMEOUT_MS);
 
   chrome.runtime.sendMessage({ action: "switcherShown" });
+
+  await loadSettings();
+  if (!switcherVisible) return; // Closed while waiting
+  cleanupZombies();
 
   const host = document.createElement('div');
   host.id = 'tab-switcher-host';
@@ -497,10 +514,15 @@ function handleGlobalKeyup(e) {
   shiftPressed = e.shiftKey;
   altPressed = e.altKey;
 
+  const isModifierKey = e.key === 'Control' || e.key === 'Meta' || e.key === 'Alt' || e.key === 'Shift';
+  if (isModifierKey && !ctrlPressed && !metaPressed && !altPressed && !shiftPressed) {
+    lastModifierReleaseAt = Date.now();
+  }
+
   if (!switcherVisible) return;
 
   // When any modifier key is released, check if all modifier keys are released
-  if (e.key === 'Control' || e.key === 'Meta' || e.key === 'Alt' || e.key === 'Shift') {
+  if (isModifierKey) {
     e.preventDefault();
 
     // Only switch if no modifier keys are being held
