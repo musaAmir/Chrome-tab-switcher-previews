@@ -106,11 +106,6 @@ window.addEventListener('blur', () => {
 
 // Calculate how many tabs can fit in the current window width
 function getMaxTabsForWidth() {
-  // If user set a specific max, use that
-  if (currentSettings.maxTabs !== 'auto') {
-    return parseInt(currentSettings.maxTabs, 10);
-  }
-
   const windowWidth = window.innerWidth;
   const { cardWidth } = getPreviewDimensions();
   const tabGap = 8;
@@ -118,9 +113,14 @@ function getMaxTabsForWidth() {
   const minMargin = 100;
 
   const availableWidth = windowWidth - minMargin * 2 - containerPadding;
-  const maxTabs = Math.floor((availableWidth + tabGap) / (cardWidth + tabGap));
+  const maxTabs = Math.max(1, Math.floor((availableWidth + tabGap) / (cardWidth + tabGap)));
 
-  return Math.max(1, maxTabs);
+  // A fixed setting is still limited to what fits, or the extra cards end up off-screen
+  if (currentSettings.maxTabs !== 'auto') {
+    return Math.min(parseInt(currentSettings.maxTabs, 10) || maxTabs, maxTabs);
+  }
+
+  return maxTabs;
 }
 
 // Listen for messages from background script
