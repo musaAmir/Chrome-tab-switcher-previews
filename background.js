@@ -141,7 +141,8 @@ async function captureScreenshot(tabId, windowId) {
     if (!currentActiveTab || currentActiveTab.id !== tabId) return;
 
     const tab = await chrome.tabs.get(tabId);
-    if (!tab || isRestrictedUrl(tab.url)) return;
+    // Screenshots go to disk, which incognito pages must not
+    if (!tab || tab.incognito || isRestrictedUrl(tab.url)) return;
 
     const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {
       format: 'jpeg',
@@ -185,8 +186,8 @@ async function openUrlInPopup(url, senderTab, sizePercent = 75) {
 
   const width = Math.max(480, Math.round((baseWindow.width || fallbackWindow.width) * popupScale));
   const height = Math.max(360, Math.round((baseWindow.height || fallbackWindow.height) * popupScale));
-  const left = Math.round((baseWindow.left || fallbackWindow.left) + ((baseWindow.width || fallbackWindow.width) - width) / 2);
-  const top = Math.round((baseWindow.top || fallbackWindow.top) + ((baseWindow.height || fallbackWindow.height) - height) / 2);
+  const left = Math.round((baseWindow.left ?? fallbackWindow.left) + ((baseWindow.width || fallbackWindow.width) - width) / 2);
+  const top = Math.round((baseWindow.top ?? fallbackWindow.top) + ((baseWindow.height || fallbackWindow.height) - height) / 2);
 
   try {
     const popupWindow = await chrome.windows.create({
@@ -195,8 +196,9 @@ async function openUrlInPopup(url, senderTab, sizePercent = 75) {
       focused: true,
       width,
       height,
-      left: Math.max(0, left),
-      top: Math.max(0, top)
+      left,
+      top,
+      incognito: senderTab?.incognito
     });
 
     return { success: true, windowId: popupWindow.id };
