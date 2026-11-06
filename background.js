@@ -262,7 +262,7 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 });
 
 // Initialize MRU list when extension loads
-Promise.all([loadMRUOrder(), chrome.tabs.query({})]).then(([_, tabs]) => {
+const mruInitPromise = Promise.all([loadMRUOrder(), chrome.tabs.query({})]).then(([_, tabs]) => {
   const allTabIds = new Set(tabs.map(t => t.id));
   
   // Filter stored MRU to only include currently existing tabs
@@ -391,6 +391,7 @@ function watchFramesForSwitcherKeys(tabId) {
 async function toggleTabSwitcher(direction = "forward") {
   try {
     await cacheInitPromise; // ensure screenshot cache restored before building UI
+    await mruInitPromise; // a shortcut can be what woke the worker, before the tab order is restored
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     
