@@ -64,8 +64,10 @@ async function loadSettings() {
   }
 }
 
-// Load settings on init
+// Load settings on init, and again on focus so changes from the options page reach open tabs.
+// (storage.onChanged would also send the whole screenshot cache to every tab on each capture.)
 loadSettings();
+window.addEventListener('focus', loadSettings);
 
 function getPreviewDimensions() {
   const scale = Math.min(150, Math.max(75, parseInt(currentSettings.previewSize, 10) || 100)) / 100;
