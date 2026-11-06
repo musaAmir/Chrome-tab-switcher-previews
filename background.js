@@ -35,6 +35,7 @@ function isRestrictedUrl(url = '') {
 // Persisted screenshot cache using local storage (survives browser restarts)
 const SCREENSHOT_CACHE_KEY = 'tabScreenshotCacheV2'; // V2 for local storage migration
 const MAX_SCREENSHOT_CACHE_ITEMS = 25;
+const SCREENSHOT_WIDTH = 480; // Largest card shows about 220 CSS px; this stays sharp at 2x
 let tabScreenshotCache = new Map(); // Map<tabId, { dataUrl, timestamp, url }>
 const cacheInitPromise = loadScreenshotCache();
 
@@ -76,6 +77,21 @@ async function pruneScreenshotCache() {
     tabScreenshotCache.delete(oldestId);
   }
   await persistScreenshotCache();
+}
+
+// A full-window Retina capture is around 500 KB, so 25 of them overflow storage.local's 10 MB quota
+async function shrinkScreenshot(dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bitmap = await createImageBitmap(blob, { resizeWidth: SCREENSHOT_WIDTH, resizeQuality: 'medium' });
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  const small = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(small);
+  });
 }
 
 async function setScreenshot(tabId, dataUrl, url = null) {
@@ -131,7 +147,7 @@ async function captureScreenshot(tabId, windowId) {
       format: 'jpeg',
       quality: 50
     });
-    await setScreenshot(tabId, dataUrl, tab.url);
+    await setScreenshot(tabId, await shrinkScreenshot(dataUrl), tab.url);
   } catch (error) {
     // Ignore errors for restricted pages
   } finally {
