@@ -319,6 +319,9 @@ async function showSwitcher() {
   });
 }
 
+// Tell the worker when the page goes away with the switcher open, or it stops capturing previews
+window.addEventListener('pagehide', () => hideSwitcher());
+
 // Hide the switcher
 function hideSwitcher() {
   if (!switcherVisible) return;
