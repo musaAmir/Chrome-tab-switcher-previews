@@ -154,6 +154,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               selectedIndex = (selectedIndex - 1 + filteredTabs.length) % filteredTabs.length;
             }
             renderTabs();
+            armSafetyTimeout();
           }
         } else {
           if (direction === "forward") {
@@ -236,6 +237,17 @@ function getThemeStyles() {
   }
 }
 
+// Auto-close if stuck; restarted on every keypress so it can't close on someone still choosing
+function armSafetyTimeout() {
+  if (safetyTimeout) clearTimeout(safetyTimeout);
+  safetyTimeout = setTimeout(() => {
+    if (switcherVisible) {
+      console.warn("Tab switcher safety timeout triggered - auto-closing");
+      hideSwitcher();
+    }
+  }, SAFETY_TIMEOUT_MS);
+}
+
 // Create and show the switcher overlay
 async function showSwitcher() {
   if (switcherVisible) return;
@@ -245,14 +257,7 @@ async function showSwitcher() {
   switcherVisible = true;
   searchQuery = "";
 
-  // Set safety timeout to auto-close if stuck
-  if (safetyTimeout) clearTimeout(safetyTimeout);
-  safetyTimeout = setTimeout(() => {
-    if (switcherVisible) {
-      console.warn("Tab switcher safety timeout triggered - auto-closing");
-      hideSwitcher();
-    }
-  }, SAFETY_TIMEOUT_MS);
+  armSafetyTimeout();
 
   chrome.runtime.sendMessage({ action: "switcherShown" });
 
@@ -501,6 +506,7 @@ function handleGlobalKeydown(e) {
     if (filteredTabs.length > 0) {
       selectedIndex = (selectedIndex + 1) % filteredTabs.length;
       renderTabs();
+      armSafetyTimeout();
     }
     return;
   }
@@ -512,6 +518,7 @@ function handleGlobalKeydown(e) {
     if (filteredTabs.length > 0) {
       selectedIndex = (selectedIndex - 1 + filteredTabs.length) % filteredTabs.length;
       renderTabs();
+      armSafetyTimeout();
     }
     return;
   }
