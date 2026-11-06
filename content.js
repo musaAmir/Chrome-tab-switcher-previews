@@ -608,14 +608,15 @@ window.addEventListener('blur', () => {
 
 // Intercept clicks on links when modifier is held
 document.addEventListener('click', (e) => {
-  if (!isPeekModifierHeld(e)) return;
+  // isTrusted: a script's fake Alt+click must not be able to open Peek
+  if (!e.isTrusted || !isPeekModifierHeld(e)) return;
 
   const link = findClosestLink(e.target);
   if (!link) return;
 
   const url = link.href;
-  // Skip javascript: links, anchors, and empty hrefs
-  if (!url || url.startsWith('javascript:') || url.startsWith('#') || url === window.location.href + '#') return;
+  // Only web pages can be peeked; mailto:, javascript:, file: and the like keep their normal click
+  if (!/^https?:/i.test(url) || url === window.location.href + '#') return;
 
   e.preventDefault();
   e.stopPropagation();
