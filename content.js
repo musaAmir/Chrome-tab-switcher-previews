@@ -437,7 +437,11 @@ function renderTabs() {
 
     tabCard.dataset.tabIndex = index;
 
-    tabCard.addEventListener('mouseenter', () => {
+    // Only real pointer movement selects a card. Chrome also fires mouse events (with no
+    // movement) when content appears under a resting pointer, which overrode the keyboard
+    // selection, and re-rendering for those replaced the card mid-click, which lost the click.
+    tabCard.addEventListener('mousemove', (e) => {
+      if ((!e.movementX && !e.movementY) || selectedIndex === index) return;
       selectedIndex = index;
       renderTabs();
     });
