@@ -240,7 +240,8 @@ async function showSwitcher() {
   host.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 2147483647; pointer-events: none;';
   document.body.appendChild(host);
 
-  shadowRoot = host.attachShadow({ mode: 'open' });
+  // Closed: this tree holds screenshots and titles of other tabs, which the page's own JS must not read
+  shadowRoot = host.attachShadow({ mode: 'closed' });
 
   const themeStyle = document.createElement('style');
   themeStyle.textContent = getThemeStyles();
@@ -634,7 +635,8 @@ async function openPeek(url, title) {
   peekHost.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 2147483647;';
   document.body.appendChild(peekHost);
 
-  peekShadowRoot = peekHost.attachShadow({ mode: 'open' });
+  // Closed: otherwise the page could press "Open in Tab" itself
+  peekShadowRoot = peekHost.attachShadow({ mode: 'closed' });
 
   const theme = getEffectiveTheme();
   const accent = accentColors[currentSettings.accentColor] || accentColors.blue;
