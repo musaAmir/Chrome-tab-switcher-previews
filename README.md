@@ -1,45 +1,35 @@
 # Tab Switcher Previews
 
-A fast, minimal tab switcher for Chromium-based browsers with real page previews. Cycle through your most recently used tabs instantly.
+A fast, keyboard-first tab switcher for Chrome with live page previews, instant tab search, quick tab actions, and floating Link Peek.
 
 ## Features
 
-- **MRU Tab Switching** - Switch between your recently used tabs
-- **Real Page Previews** - Shows actual screenshots of your tabs
-- **Instant UI** - No animations or delays
-- **Keyboard Only** - Simple keyboard navigation
-- **Customizable Shortcuts** - Set your preferred key combinations
-- **Settings Page** - Configure hotkeys and appearance
-- **Peek Links** - Preview supported links in an overlay and open blocked sites in a new tab
+- **MRU Tab Switching** — Orders your window's tabs by most recently used so your active workflow is always one keystroke away.
+- **Live Page Previews** — Captures local screenshot thumbnails automatically as you browse (with theme-aware placeholders for unvisited tabs).
+- **Instant Tab Search (`/`)** — Press `/` (or switch to Tap & Stay Open mode) to filter every open tab in your window by title or site.
+- **Quick Tab Actions** — Press `Backspace` / `W` or middle-click to close tabs, press `M` or click the audio badge to mute/unmute, and press `1`–`9` to jump straight to any card.
+- **Two Switching Modes** — Classic **Hold & Release** (fast Alt-Tab style) or **Tap & Stay Open** for interactive browsing and filtering.
+- **Floating Link Peek** — Hold a modifier key (configurable, or toggleable off) and click any link to preview it in a floating panel with Copy Link, Open in Tab, and automatic popup fallback for sites that block embedding.
+- **Works on Restricted Pages** — Pressing your shortcut on `chrome://`, New Tab, or Web Store pages jumps straight to your previous tab instead of doing nothing.
+- **Customizable & Private** — Dark, Light, and System themes, 7 accent colors, adjustable card size, preview cache clearing, and 100% local storage with zero tracking.
 
-## Installation
+## Keyboard Controls
 
-1. Download or clone this repository
-2. Open Chrome and go to `chrome://extensions/`
-3. Enable **Developer mode** (top right toggle)
-4. Click **Load unpacked**
-5. Select the extension folder
-
-## Setup Keyboard Shortcuts
-
-1. Go to `chrome://extensions/shortcuts`
-2. Find "Tab Switcher Previews"
-3. Set your preferred shortcuts for forward/backward navigation
-
-## Usage
-
-- Press your shortcut to open the switcher
-- Keep pressing to cycle through tabs
-- Release the modifier key (Ctrl/Cmd) to switch to the selected tab
-- Press Esc to cancel
-- Hold the configured peek modifier and click a link to preview it when the destination allows embedding
+- **Switch forward / backward:** `Ctrl+2` / `Ctrl+3` (customizable at `chrome://extensions/shortcuts`)
+- **Inside the switcher:**
+  - `←` / `→` / `Tab`: Move selection
+  - `Enter` (or release modifier in Hold mode): Switch to selected tab
+  - `/`: Pin open & filter all tabs by title or URL
+  - `1`–`9`: Jump directly to tab 1–9
+  - `Backspace` / `Delete` / `W` / Middle-click / `×`: Close tab
+  - `M` / Click audio badge: Mute or unmute tab
+  - `Esc` / Click outside: Close without switching
 
 ## Privacy
 
-- Screenshot previews are stored locally on the device with `chrome.storage.local`
-- Settings and MRU tab ordering stay local to the browser profile
-- The extension does not send browsing data to any remote server
-
+- Screenshot previews, settings, and MRU tab order stay strictly on your device using Chrome extension storage.
+- Incognito tabs are never captured to disk and never read from the normal-window screenshot cache.
+- Zero analytics, ads, trackers, or external servers.
 
 ## License
 

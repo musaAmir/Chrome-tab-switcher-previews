@@ -1,54 +1,36 @@
-# Chrome Web Store Publishing Notes
+# Chrome Web Store Publishing Notes (v3.1.0)
 
-## Current package status
+## Summary (118 / 132 chars)
 
-- Manifest V3 extension with local assets only
-- No remote code, analytics, or external network requests
-- `declarativeNetRequest` header-stripping flow removed to reduce review risk
-- Permissions currently requested: `tabs`, `scripting`, `storage`, and site access on `<all_urls>`
+Fast MRU tab switcher with live page previews, instant tab search, quick close, audio badges, and floating link peek.
 
-## Why the extension needs site access
+## Description
 
-- The switcher UI is injected as a content script on normal web pages
-- The extension reads tab titles, URLs, and favicons to build the current-window MRU list
-- It captures visible-tab screenshots locally to show preview thumbnails
-- The optional peek overlay embeds links only on sites that already permit embedding
+Tab Switcher Previews brings a fast, polished, keyboard-first tab switcher to Chrome — inspired by Arc and macOS Cmd+Tab.
 
-## Store listing draft
+Cycle through your most recently used tabs with real screenshot previews, filter every open tab in an instant, close or mute tabs without leaving the switcher, and preview links in a floating Peek panel.
 
-### Summary
+WHAT'S NEW IN 3.1:
+• Instant tab search — press "/" inside the switcher to filter all open tabs by title or site
+• Quick tab actions — close tabs with Backspace, W, middle-click, or the card × button; mute/unmute audible tabs with M or the audio pill; jump straight to cards 1–9
+• Two switching modes — classic Hold & Release for instant switching, or Tap & Stay Open for interactive browsing
+• Restricted-page fallback — pressing your shortcut on New Tab, chrome://, or Web Store pages jumps straight back to your previous tab
+• Improved Link Peek — new Enable/Disable toggle, Copy Link button, Shadow DOM support, and cleaner modifier handling
+• Smoother, flicker-free rendering, dark-aware preview placeholders, live shortcut display, and a Clear Preview Cache option
 
-Fast keyboard-first tab switching with recent-tab ordering, screenshot previews, and link peek.
+KEY FEATURES:
+• Recent-tab (MRU) ordering so the tabs you actually use stay at the front
+• Locally captured screenshot previews for visited tabs
+• Live audio, muted, and pinned tab badges
+• Full title and domain status bar with compact keyboard hints
+• Dark, Light, and System themes with 7 accent colors and adjustable preview size
+• Floating Link Peek with automatic popup fallback for sites that block embedding
 
-### Description
+KEYBOARD CONTROLS:
+• Default shortcuts: Ctrl+2 (forward) and Ctrl+3 (backward) — customize anytime at chrome://extensions/shortcuts
+• Inside the switcher: Arrows / Tab to move · / to search · 1–9 to jump · Backspace / W to close · M to mute · Enter to switch · Esc to cancel
 
-Tab Switcher Previews adds a fast keyboard tab switcher to Chromium-based browsers. It keeps your current window ordered by most recently used tabs so the pages you need are always near the front.
-
-Features:
-
-- Switch through recent tabs with custom shortcuts
-- See live screenshot previews for visited tabs
-- Keep settings for theme, accent color, and tab count
-- Peek supported links in an overlay without leaving the current page
-- Fall back to opening a normal tab when a site blocks embedding
-
-Privacy:
-
-- No remote servers
-- No analytics
-- No ad tracking
-- Screenshots and settings stay in Chrome extension storage on your device
-
-### Single-purpose statement
-
-This extension provides a keyboard-driven recent-tab switcher with local screenshot previews and optional in-page link peek.
-
-## Submission checklist
-
-- Add a support email or support site URL in `PRIVACY.md`
-- Capture at least one screenshot of the tab switcher UI for the listing
-- Capture one screenshot of the options page
-- Confirm the icon looks acceptable on a light Chrome Web Store background
-- Review the permission justification text in the Chrome Web Store dashboard
-- Zip only the extension runtime files, excluding `.git`, `.history`, `.claude`, and `.DS_Store`
-- Verify the final package works in a fresh Chrome profile before upload
+PRIVACY FIRST:
+• 100% local — no remote servers, no analytics, no ads, no tracking
+• Screenshots are resized and stored only in local Chrome extension storage (clearable anytime in Settings)
+• Incognito tabs are never captured to disk and never show normal-window previews

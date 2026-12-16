@@ -3,6 +3,19 @@
 // Track MRU (Most Recently Used) tab order
 let mruTabOrder = [];
 const MRU_CACHE_KEY = 'mruTabOrderV1';
+const MAX_MRU_ENTRIES = 100;
+
+// Serialize MRU updates so concurrent events never interleave or clobber storage
+let mruQueue = Promise.resolve();
+function queueMRUUpdate(fn) {
+  mruQueue = mruQueue
+    .then(() => mruInitPromise)
+    .then(fn)
+    .catch((error) => {
+      console.warn('MRU update failed:', error);
+    });
+  return mruQueue;
+}
 
 async function loadMRUOrder() {
   try {
@@ -24,18 +37,36 @@ async function persistMRUOrder() {
   }
 }
 
+function bumpTabInMRU(tabId) {
+  if (typeof tabId !== 'number') return;
+  mruTabOrder = [tabId, ...mruTabOrder.filter((id) => id !== tabId)].slice(0, MAX_MRU_ENTRIES);
+}
+
 function isRestrictedUrl(url = '') {
-  return url.startsWith('chrome://') ||
-         url.startsWith('chrome-extension://') ||
-         url.startsWith('edge://') ||
-         url.startsWith('about:') ||
-         url.startsWith('devtools://');
+  if (!url) return true;
+  return (
+    url.startsWith('chrome://') ||
+    url.startsWith('chrome-extension://') ||
+    url.startsWith('chrome-untrusted://') ||
+    url.startsWith('chrome-search://') ||
+    url.startsWith('edge://') ||
+    url.startsWith('brave://') ||
+    url.startsWith('about:') ||
+    url.startsWith('devtools://') ||
+    url.startsWith('view-source:') ||
+    url.startsWith('https://chrome.google.com/webstore') ||
+    url.startsWith('https://chromewebstore.google.com')
+  );
+}
+
+function isSafeHttpUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url);
 }
 
 // Persisted screenshot cache using local storage (survives browser restarts)
-const SCREENSHOT_CACHE_KEY = 'tabScreenshotCacheV2'; // V2 for local storage migration
+const SCREENSHOT_CACHE_KEY = 'tabScreenshotCacheV2';
 const MAX_SCREENSHOT_CACHE_ITEMS = 25;
-const SCREENSHOT_WIDTH = 480; // Largest card shows about 220 CSS px; this stays sharp at 2x
+const SCREENSHOT_WIDTH = 480; // Largest card shows ~240 CSS px; stays crisp at 2x
 let tabScreenshotCache = new Map(); // Map<tabId, { dataUrl, timestamp, url }>
 const cacheInitPromise = loadScreenshotCache();
 
@@ -51,7 +82,6 @@ async function loadScreenshotCache() {
       });
     }
   } catch (error) {
-    // Best-effort load; fall back to empty cache
     console.warn('Failed to load screenshot cache', error);
   }
 }
@@ -68,7 +98,7 @@ async function persistScreenshotCache() {
   }
 }
 
-async function pruneScreenshotCache() {
+function pruneScreenshotCacheInMemory() {
   if (tabScreenshotCache.size <= MAX_SCREENSHOT_CACHE_ITEMS) return;
   const entries = Array.from(tabScreenshotCache.entries());
   entries.sort((a, b) => (a[1].timestamp || 0) - (b[1].timestamp || 0));
@@ -76,42 +106,64 @@ async function pruneScreenshotCache() {
     const [oldestId] = entries.shift();
     tabScreenshotCache.delete(oldestId);
   }
-  await persistScreenshotCache();
 }
 
 // A full-window Retina capture is around 500 KB, so 25 of them overflow storage.local's 10 MB quota
 async function shrinkScreenshot(dataUrl) {
   const blob = await (await fetch(dataUrl)).blob();
-  const bitmap = await createImageBitmap(blob, { resizeWidth: SCREENSHOT_WIDTH, resizeQuality: 'medium' });
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0);
-  const small = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(small);
+  const bitmap = await createImageBitmap(blob, {
+    resizeWidth: SCREENSHOT_WIDTH,
+    resizeQuality: 'medium'
   });
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    const small = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(small);
+    });
+  } finally {
+    bitmap.close();
+  }
 }
 
 async function setScreenshot(tabId, dataUrl, url = null) {
-  await cacheInitPromise; // ensure we loaded any prior state
+  await cacheInitPromise;
   tabScreenshotCache.set(tabId, { dataUrl, timestamp: Date.now(), url });
-  await pruneScreenshotCache();
+  pruneScreenshotCacheInMemory();
   await persistScreenshotCache();
 }
 
 async function deleteScreenshot(tabId) {
   await cacheInitPromise;
+  if (!tabScreenshotCache.has(tabId)) return;
   tabScreenshotCache.delete(tabId);
   await persistScreenshotCache();
 }
 
-function getScreenshot(tabId, url = null) {
-  // First try by tab ID
+async function clearAllScreenshots() {
+  await cacheInitPromise;
+  tabScreenshotCache.clear();
+  try {
+    await chrome.storage.local.remove(SCREENSHOT_CACHE_KEY);
+  } catch (error) {
+    console.warn('Failed to clear screenshot cache', error);
+  }
+}
+
+function getScreenshot(tabId, url = null, incognito = false) {
+  // Never expose normal-window cached previews inside incognito windows
+  if (incognito) return null;
+
+  // First try by tab ID, ensuring it still matches the tab's current URL
   const entry = tabScreenshotCache.get(tabId);
   if (entry && entry.dataUrl) {
-    return entry.dataUrl;
+    if (!entry.url || !url || entry.url === url) {
+      return entry.dataUrl;
+    }
   }
 
   // Fall back to URL match (useful after browser restart when tab IDs change)
@@ -126,15 +178,33 @@ function getScreenshot(tabId, url = null) {
   return null;
 }
 
-// Track if the switcher is currently visible (to avoid capturing it in screenshots)
+// Track switcher overlay state so we never capture the overlay itself in screenshots
 let switcherVisible = false;
+let switcherTabId = null;
+let switcherShownAt = 0;
+const SWITCHER_STALE_MS = 15000;
+
+function markSwitcherHidden() {
+  switcherVisible = false;
+  switcherTabId = null;
+  switcherShownAt = 0;
+}
+
+function isSwitcherBlockingCapture() {
+  if (!switcherVisible) return false;
+  if (Date.now() - switcherShownAt > SWITCHER_STALE_MS) {
+    markSwitcherHidden();
+    return false;
+  }
+  return true;
+}
 
 // Centralized screenshot capture system to prevent race conditions
 let captureInProgress = false;
 let pendingCaptureTimeout = null;
 
 async function captureScreenshot(tabId, windowId) {
-  if (captureInProgress || switcherVisible) return;
+  if (captureInProgress || isSwitcherBlockingCapture()) return;
   captureInProgress = true;
   try {
     const [currentActiveTab] = await chrome.tabs.query({ active: true, windowId });
@@ -146,11 +216,15 @@ async function captureScreenshot(tabId, windowId) {
 
     const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {
       format: 'jpeg',
-      quality: 50
+      quality: 55
     });
-    await setScreenshot(tabId, await shrinkScreenshot(dataUrl), tab.url);
+    const shrunk = await shrinkScreenshot(dataUrl);
+    // Re-check tab URL in case it navigated while shrinking
+    const latestTab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!latestTab || latestTab.incognito || latestTab.url !== tab.url) return;
+    await setScreenshot(tabId, shrunk, tab.url);
   } catch (error) {
-    // Ignore errors for restricted pages
+    // Ignore errors for restricted pages or closing windows
   } finally {
     captureInProgress = false;
   }
@@ -167,6 +241,10 @@ function scheduleCaptureScreenshot(tabId, windowId, delay = 500) {
 }
 
 async function openUrlInPopup(url, senderTab, sizePercent = 75) {
+  if (!isSafeHttpUrl(url)) {
+    return { success: false, error: 'Only http(s) URLs can be opened.' };
+  }
+
   const popupScale = Math.min(96, Math.max(40, parseInt(sizePercent, 10) || 75)) / 100;
   const fallbackWindow = {
     width: 1440,
@@ -213,32 +291,44 @@ async function openUrlInPopup(url, senderTab, sizePercent = 75) {
 }
 
 // Listen for tab activation to maintain MRU order and capture screenshot
-chrome.tabs.onActivated.addListener(async (activeInfo) => {
-  const tabId = activeInfo.tabId;
-  // Remove tab if it exists in the list
-  mruTabOrder = mruTabOrder.filter(id => id !== tabId);
-  // Add to front of list (most recent)
-  mruTabOrder.unshift(tabId);
-  // Keep a reasonable limit
-  if (mruTabOrder.length > 100) {
-    mruTabOrder = mruTabOrder.slice(0, 100);
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  const { tabId, windowId } = activeInfo;
+  if (switcherVisible && switcherTabId !== tabId) {
+    markSwitcherHidden();
   }
-  persistMRUOrder();
 
-  // Capture screenshot of newly active tab after a delay
-  scheduleCaptureScreenshot(tabId, activeInfo.windowId, 800);
+  queueMRUUpdate(async () => {
+    bumpTabInMRU(tabId);
+    await persistMRUOrder();
+  });
+
+  scheduleCaptureScreenshot(tabId, windowId, 700);
 });
 
-// Listen for tab removal to clean up MRU list and cache
+// Listen for tab removal to clean up MRU list, switcher flag, and cache
 chrome.tabs.onRemoved.addListener((tabId) => {
-  mruTabOrder = mruTabOrder.filter(id => id !== tabId);
-  persistMRUOrder();
+  if (switcherTabId === tabId) {
+    markSwitcherHidden();
+  }
+
+  queueMRUUpdate(async () => {
+    mruTabOrder = mruTabOrder.filter((id) => id !== tabId);
+    await persistMRUOrder();
+  });
+
   deleteScreenshot(tabId);
 });
 
 // Listen for tab updates (URL changes, page load completion)
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  // Capture screenshot when page finishes loading and tab is active
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) {
+    // Invalidate stale preview when the tab navigates to a new URL
+    const cached = tabScreenshotCache.get(tabId);
+    if (cached && cached.url && cached.url !== changeInfo.url) {
+      deleteScreenshot(tabId);
+    }
+  }
+
   if (changeInfo.status === 'complete' && tab.active && tab.windowId !== undefined) {
     scheduleCaptureScreenshot(tabId, tab.windowId, 500);
   }
@@ -246,257 +336,340 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 
 // Handle window focus changes
 chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    // No window focused
-    return;
-  }
-  // Update MRU order when switching windows
-  chrome.tabs.query({ active: true, windowId: windowId }).then(tabs => {
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+
+  queueMRUUpdate(async () => {
+    const tabs = await chrome.tabs.query({ active: true, windowId });
     if (tabs.length > 0) {
-      const tabId = tabs[0].id;
-      mruTabOrder = mruTabOrder.filter(id => id !== tabId);
-      mruTabOrder.unshift(tabId);
-      persistMRUOrder();
+      bumpTabInMRU(tabs[0].id);
+      await persistMRUOrder();
     }
   });
 });
 
-// Initialize MRU list when extension loads
-const mruInitPromise = Promise.all([loadMRUOrder(), chrome.tabs.query({})]).then(([_, tabs]) => {
-  const allTabIds = new Set(tabs.map(t => t.id));
-  
-  // Filter stored MRU to only include currently existing tabs
-  let validMru = mruTabOrder.filter(id => allTabIds.has(id));
-  
-  // Identify currently active tabs
-  const activeTabs = tabs.filter(t => t.active);
-  const activeTabIds = new Set(activeTabs.map(t => t.id));
+// Initialize MRU list when service worker starts
+const mruInitPromise = Promise.all([loadMRUOrder(), chrome.tabs.query({})])
+  .then(([_, tabs]) => {
+    const allTabIds = new Set(tabs.map((t) => t.id));
+    let validMru = mruTabOrder.filter((id) => allTabIds.has(id));
 
-  // If we have no valid MRU (fresh install or cleared), build from scratch
-  if (validMru.length === 0) {
-     validMru = [...activeTabIds, ...tabs.filter(t => !activeTabIds.has(t.id)).map(t => t.id)];
-  } else {
-     // Ensure current active tab(s) are at the front
-     validMru = validMru.filter(id => !activeTabIds.has(id));
-     validMru = [...activeTabIds, ...validMru];
-     
-     // Append any other tabs that were not in MRU
-     const knownIds = new Set(validMru);
-     const unknownTabs = tabs.filter(t => !knownIds.has(t.id)).map(t => t.id);
-     validMru = [...validMru, ...unknownTabs];
-  }
-  
-  mruTabOrder = validMru;
-  persistMRUOrder();
-  
-  // Capture screenshot of currently active tab in focused window
-  const activeTab = tabs.find(t => t.active && t.windowId);
-  if (activeTab) {
-    scheduleCaptureScreenshot(activeTab.id, activeTab.windowId, 500);
-  }
-}).catch(error => {
-  console.error('MRU initialization failed:', error);
-});
+    const activeTabs = tabs.filter((t) => t.active);
+    const activeTabIds = new Set(activeTabs.map((t) => t.id));
+
+    if (validMru.length === 0) {
+      validMru = [...activeTabIds, ...tabs.filter((t) => !activeTabIds.has(t.id)).map((t) => t.id)];
+    } else {
+      validMru = validMru.filter((id) => !activeTabIds.has(id));
+      validMru = [...activeTabIds, ...validMru];
+
+      const knownIds = new Set(validMru);
+      const unknownTabs = tabs.filter((t) => !knownIds.has(t.id)).map((t) => t.id);
+      validMru = [...validMru, ...unknownTabs];
+    }
+
+    mruTabOrder = validMru.slice(0, MAX_MRU_ENTRIES);
+    persistMRUOrder();
+
+    const activeTab = tabs.find((t) => t.active && t.windowId !== undefined);
+    if (activeTab) {
+      scheduleCaptureScreenshot(activeTab.id, activeTab.windowId, 500);
+    }
+  })
+  .catch((error) => {
+    console.error('MRU initialization failed:', error);
+  });
 
 // Listen for keyboard command
-chrome.commands.onCommand.addListener(async (command) => {
-  if (command === "tab-switcher-forward") {
-    toggleTabSwitcher("forward");
-  } else if (command === "tab-switcher-backward") {
-    toggleTabSwitcher("backward");
+chrome.commands.onCommand.addListener((command) => {
+  if (command === 'tab-switcher-forward') {
+    toggleTabSwitcher('forward');
+  } else if (command === 'tab-switcher-backward') {
+    toggleTabSwitcher('backward');
   }
 });
 
 // Sort tabs by MRU order
 function sortTabsByMRU(tabs) {
-  // Create a map of tab IDs to tab objects for quick lookup
-  const tabMap = new Map(tabs.map(tab => [tab.id, tab]));
-  
-  // First, add tabs in MRU order that exist in the current window
+  const tabMap = new Map(tabs.map((tab) => [tab.id, tab]));
   const sortedTabs = [];
   const addedIds = new Set();
-  
+
   for (const tabId of mruTabOrder) {
     if (tabMap.has(tabId)) {
       sortedTabs.push(tabMap.get(tabId));
       addedIds.add(tabId);
     }
   }
-  
-  // Then add any remaining tabs (ones not yet in MRU tracking)
+
   for (const tab of tabs) {
     if (!addedIds.has(tab.id)) {
       sortedTabs.push(tab);
     }
   }
-  
+
   return sortedTabs;
 }
 
 // Check if content script is loaded and inject if needed
 async function ensureContentScript(tabId) {
   try {
-    // Try to ping the content script
-    await chrome.tabs.sendMessage(tabId, { action: "ping" });
+    await chrome.tabs.sendMessage(tabId, { action: 'ping' });
     return true;
   } catch (error) {
-    // Content script not loaded, inject it
     try {
       await chrome.scripting.executeScript({
-        target: { tabId: tabId },
+        target: { tabId },
         files: ['content.js']
       });
-      
-      // Give it a moment to initialize
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
       return true;
     } catch (injectError) {
-      console.error("Failed to inject content script:", injectError);
       return false;
     }
   }
 }
 
 // Key events inside an iframe never reach the top-level content script, so with focus in an
-// iframe the modifier release and Escape would be missed. Listen in the frames while the switcher is open.
+// iframe the modifier release and Escape would be missed. Listen in subframes while open.
 function watchFramesForSwitcherKeys(tabId) {
-  chrome.scripting.executeScript({
-    target: { tabId, allFrames: true },
-    injectImmediately: true,
-    func: () => {
-      // One listener per frame: it stays until a key arrives, and a leftover one still works next time
-      if (window === window.top || window.tabSwitcherWatchingKeys) return;
-      window.tabSwitcherWatchingKeys = true;
-      const finish = (key) => {
-        window.tabSwitcherWatchingKeys = false;
-        document.removeEventListener('keyup', onKeyup, true);
-        document.removeEventListener('keydown', onKeydown, true);
-        chrome.runtime.sendMessage({ action: "frameSwitcherKey", key });
-      };
-      const onKeyup = (e) => {
-        if (!['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) return;
-        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-        finish('modifierReleased');
-      };
-      const onKeydown = (e) => {
-        if (e.key === 'Escape') finish('escape');
-      };
-      document.addEventListener('keyup', onKeyup, true);
-      document.addEventListener('keydown', onKeydown, true);
-    }
-  }).catch(() => {});
+  chrome.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      injectImmediately: true,
+      func: () => {
+        if (window === window.top || window.tabSwitcherWatchingKeys) return;
+        window.tabSwitcherWatchingKeys = true;
+        const finish = (key) => {
+          window.tabSwitcherWatchingKeys = false;
+          document.removeEventListener('keyup', onKeyup, true);
+          document.removeEventListener('keydown', onKeydown, true);
+          chrome.runtime.sendMessage({ action: 'frameSwitcherKey', key }).catch(() => {});
+        };
+        const onKeyup = (e) => {
+          if (!['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) return;
+          if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+          finish('modifierReleased');
+        };
+        const onKeydown = (e) => {
+          if (e.key === 'Escape') finish('escape');
+        };
+        document.addEventListener('keyup', onKeyup, true);
+        document.addEventListener('keydown', onKeydown, true);
+      }
+    })
+    .catch(() => {});
+}
+
+// Build serialized tab payloads with screenshots (lightweight fields only)
+function buildTabListPayload(sortedTabs, isIncognito) {
+  return sortedTabs.map((t, idx) => ({
+    id: t.id,
+    windowId: t.windowId,
+    title: t.title || 'Untitled',
+    url: t.url || '',
+    favIconUrl: t.favIconUrl || '',
+    pinned: Boolean(t.pinned),
+    audible: Boolean(t.audible),
+    muted: Boolean(t.mutedInfo?.muted),
+    // Attach screenshots only for the top 25 MRU tabs to keep message payloads small
+    screenshot: idx < MAX_SCREENSHOT_CACHE_ITEMS ? getScreenshot(t.id, t.url, isIncognito) : null
+  }));
 }
 
 // Toggle the tab switcher
-async function toggleTabSwitcher(direction = "forward") {
+async function toggleTabSwitcher(direction = 'forward') {
   try {
-    await cacheInitPromise; // ensure screenshot cache restored before building UI
-    await mruInitPromise; // a shortcut can be what woke the worker, before the tab order is restored
+    await cacheInitPromise;
+    await mruInitPromise;
+    await mruQueue;
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    
-    if (!tab || !tab.id) {
-      console.warn("No active tab found");
+    if (!tab || !tab.id) return;
+
+    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const sortedTabs = sortTabsByMRU(allTabs);
+
+    // On restricted pages (chrome://, New Tab, Web Store) Chrome forbids content scripts,
+    // so fall back to switching directly to the next/previous MRU tab instead of doing nothing.
+    if (isRestrictedUrl(tab.url)) {
+      if (sortedTabs.length > 1) {
+        const target = direction === 'backward' ? sortedTabs[sortedTabs.length - 1] : sortedTabs[1];
+        if (target?.id !== undefined) {
+          await chrome.tabs.update(target.id, { active: true });
+        }
+      }
       return;
     }
 
-    // Check if tab URL is a restricted page
-    if (tab.url && isRestrictedUrl(tab.url)) {
-      console.warn("Cannot run on restricted pages:", tab.url);
-      return;
-    }
-    
-    // Ensure content script is loaded
     const isLoaded = await ensureContentScript(tab.id);
     if (!isLoaded) {
-      console.error("Could not load content script");
+      if (sortedTabs.length > 1) {
+        const target = direction === 'backward' ? sortedTabs[sortedTabs.length - 1] : sortedTabs[1];
+        if (target?.id !== undefined) {
+          await chrome.tabs.update(target.id, { active: true });
+        }
+      }
       return;
     }
-    
-    // Get all tabs in current window
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
-    
-    // Sort tabs by MRU order
-    const sortedTabs = sortTabsByMRU(allTabs);
-    
-    // Optimization: Only send top 20 tabs to avoid massive payload with screenshots
-    // The UI calculates max based on width, but 20 is a safe upper bound for 4k screens
-    const tabsToSend = sortedTabs.slice(0, 20);
-    
-    // Attach cached screenshots to tabs (also try URL-based lookup for better cache hits)
-    const tabsWithScreenshots = tabsToSend.map(t => ({
-      ...t,
-      screenshot: getScreenshot(t.id, t.url) || null
-    }));
-    
-    // Send message to content script to show/hide switcher
+
+    const tabsWithScreenshots = buildTabListPayload(sortedTabs, Boolean(tab.incognito));
+
     try {
       await chrome.tabs.sendMessage(tab.id, {
-        action: "toggleSwitcher",
+        action: 'toggleSwitcher',
         tabs: tabsWithScreenshots,
         currentTabId: tab.id,
-        direction: direction
+        direction
       });
     } catch (messageError) {
-      console.error("Could not send message to tab:", messageError);
+      console.error('Could not send message to tab:', messageError);
     }
   } catch (error) {
-    console.error("Error toggling tab switcher:", error);
+    console.error('Error toggling tab switcher:', error);
   }
 }
 
-// Listen for tab switching requests from content script
+// Notify open tabs when settings change from the Options page
+async function broadcastSettingsUpdated() {
+  try {
+    const tabs = await chrome.tabs.query({});
+    await Promise.allSettled(
+      tabs
+        .filter((t) => t.id !== undefined && !isRestrictedUrl(t.url))
+        .map((t) => chrome.tabs.sendMessage(t.id, { action: 'settingsUpdated' }))
+    );
+  } catch (error) {
+    // Ignore broadcast failures
+  }
+}
+
+// Listen for messages from content scripts and options page
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "switchToTab") {
-    chrome.tabs.update(request.tabId, { active: true })
+  if (!request || typeof request.action !== 'string') return;
+
+  if (request.action === 'switchToTab') {
+    if (typeof request.tabId !== 'number') {
+      sendResponse({ success: false, error: 'Missing tabId' });
+      return;
+    }
+    chrome.tabs
+      .update(request.tabId, { active: true })
       .then(() => sendResponse({ success: true }))
-      .catch(error => sendResponse({ success: false, error: error.message }));
+      .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
-  } else if (request.action === "getAllTabs") {
-    chrome.tabs.query({ currentWindow: true })
-      .then(tabs => sendResponse({ tabs: tabs }))
-      .catch(error => sendResponse({ tabs: [], error: error.message }));
-    return true; // Will respond asynchronously
-  } else if (request.action === "openInPopup") {
+  }
+
+  if (request.action === 'closeTab') {
+    if (typeof request.tabId !== 'number') {
+      sendResponse({ success: false, error: 'Missing tabId' });
+      return;
+    }
+    chrome.tabs
+      .remove(request.tabId)
+      .then(() => sendResponse({ success: true }))
+      .catch((error) => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
+  if (request.action === 'toggleMuteTab') {
+    if (typeof request.tabId !== 'number') {
+      sendResponse({ success: false, error: 'Missing tabId' });
+      return;
+    }
+    chrome.tabs
+      .get(request.tabId)
+      .then((t) => {
+        const nextMuted = !Boolean(t.mutedInfo?.muted);
+        return chrome.tabs.update(request.tabId, { muted: nextMuted }).then(() => nextMuted);
+      })
+      .then((muted) => sendResponse({ success: true, muted }))
+      .catch((error) => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
+  if (request.action === 'clearScreenshotCache') {
+    clearAllScreenshots()
+      .then(() => sendResponse({ success: true }))
+      .catch((error) => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
+  if (request.action === 'settingsUpdated') {
+    broadcastSettingsUpdated().then(() => sendResponse({ success: true }));
+    return true;
+  }
+
+  if (request.action === 'openInPopup') {
     openUrlInPopup(request.url, sender.tab, request.sizePercent)
       .then(sendResponse)
-      .catch(error => sendResponse({ success: false, error: error.message }));
+      .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
-  } else if (request.action === "openInNewTab") {
-    chrome.tabs.create({ url: request.url })
+  }
+
+  if (request.action === 'openInNewTab') {
+    if (!isSafeHttpUrl(request.url)) {
+      sendResponse({ success: false, error: 'Only http(s) URLs can be opened.' });
+      return;
+    }
+    chrome.tabs
+      .create({ url: request.url })
       .then(() => sendResponse({ success: true }))
-      .catch(error => sendResponse({ success: false, error: error.message }));
+      .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
-  } else if (request.action === "isFrameReachable") {
-    // Scripts can run in every frame except Chrome's error page, which is what a frame that
-    // refused to be embedded shows. window.name survives the navigation, so it identifies our frame.
-    chrome.scripting.executeScript({
-      target: { tabId: sender.tab.id, allFrames: true },
-      injectImmediately: true,
-      func: () => window.name
-    })
-      .then(results => sendResponse({ reachable: results.some(r => r.result === request.frameName) }))
+  }
+
+  if (request.action === 'isFrameReachable') {
+    if (!sender.tab?.id) {
+      sendResponse({ reachable: true });
+      return;
+    }
+    chrome.scripting
+      .executeScript({
+        target: { tabId: sender.tab.id, allFrames: true },
+        injectImmediately: true,
+        func: () => window.name
+      })
+      .then((results) =>
+        sendResponse({ reachable: results.some((r) => r.result === request.frameName) })
+      )
       .catch(() => sendResponse({ reachable: true }));
     return true;
-  } else if (request.action === "switcherShown") {
-    // Switcher is now visible - don't capture screenshots
-    switcherVisible = true;
-    if (sender.tab) watchFramesForSwitcherKeys(sender.tab.id);
-    sendResponse({ success: true });
-  } else if (request.action === "frameSwitcherKey") {
-    chrome.tabs.sendMessage(sender.tab.id, { action: "frameSwitcherKey", key: request.key }, { frameId: 0 }).catch(() => {});
-    sendResponse({ success: true });
-  } else if (request.action === "switcherHidden") {
-    // Switcher is now hidden - can capture screenshots again
-    switcherVisible = false;
+  }
 
-    // Capture screenshot of the newly active tab after switcher is hidden
-    if (sender.tab && sender.tab.id) {
-      chrome.tabs.get(sender.tab.id).then(tab => {
-        if (tab && tab.active) {
-          scheduleCaptureScreenshot(sender.tab.id, tab.windowId, 500);
-        }
-      }).catch(() => {});
+  if (request.action === 'switcherShown') {
+    switcherVisible = true;
+    switcherTabId = sender.tab?.id ?? null;
+    switcherShownAt = Date.now();
+    if (sender.tab?.id !== undefined) watchFramesForSwitcherKeys(sender.tab.id);
+    sendResponse({ success: true });
+    return;
+  }
+
+  if (request.action === 'frameSwitcherKey') {
+    if (sender.tab?.id !== undefined) {
+      chrome.tabs
+        .sendMessage(
+          sender.tab.id,
+          { action: 'frameSwitcherKey', key: request.key },
+          { frameId: 0 }
+        )
+        .catch(() => {});
+    }
+    sendResponse({ success: true });
+    return;
+  }
+
+  if (request.action === 'switcherHidden') {
+    markSwitcherHidden();
+    if (sender.tab?.id !== undefined) {
+      chrome.tabs
+        .get(sender.tab.id)
+        .then((tab) => {
+          if (tab && tab.active) {
+            scheduleCaptureScreenshot(sender.tab.id, tab.windowId, 500);
+          }
+        })
+        .catch(() => {});
     }
     sendResponse({ success: true });
   }

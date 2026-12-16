@@ -11,31 +11,37 @@
     <header>
       <img src="icon48.png" alt="Tab Switcher Previews" class="logo">
       <h1>Tab Switcher Previews</h1>
-      <p class="version">Settings</p>
+      <p class="version" id="versionLabel">Version 3.1.0</p>
     </header>
 
     <main>
       <section class="settings-group info-section">
-        <h2>Getting Started</h2>
+        <h2>Shortcuts &amp; Controls</h2>
         <div class="info-block">
-          <h3>Tab Previews</h3>
-          <p>Quickly switch between your most recently used tabs with live screenshot previews. The switcher shows your tabs ordered by last use, so your most relevant tabs are always one shortcut away.</p>
-          <p>Previews are captured automatically as you browse. Tabs you haven't visited yet will show a placeholder until you switch to them.</p>
+          <h3>Active Shortcuts</h3>
+          <div class="shortcut-list" id="shortcutList">
+            <div class="shortcut-row">
+              <span>Switch forward (recent tabs)</span>
+              <kbd id="shortcutForward">Ctrl+2</kbd>
+            </div>
+            <div class="shortcut-row">
+              <span>Switch backward</span>
+              <kbd id="shortcutBackward">Ctrl+3</kbd>
+            </div>
+          </div>
+          <p class="shortcut-note">You can customize these anytime in Chrome's extension shortcuts (note: Chrome reserves <kbd>Ctrl+Tab</kbd> for built-in tab cycling).</p>
+          <a href="#" id="shortcutsLinkTop" class="shortcuts-btn">Customize Shortcuts</a>
         </div>
         <div class="info-block">
-          <h3>Setup Required: Keyboard Shortcuts</h3>
-          <p>To use the tab switcher, you need to set a keyboard shortcut in Chrome. The extension doesn't have a default shortcut enabled by Chrome — you must assign one manually:</p>
-          <ol>
-            <li>Click the button below or go to <strong>chrome://extensions/shortcuts</strong></li>
-            <li>Find <strong>Tab Switcher Previews</strong></li>
-            <li>Set a shortcut for "Show tab switcher and go forward" (e.g. <kbd>Ctrl+Tab</kbd>)</li>
-            <li>Optionally set one for "Show tab switcher and go backward"</li>
-          </ol>
-          <a href="#" id="shortcutsLinkTop" class="shortcuts-btn">Open Keyboard Shortcuts</a>
-        </div>
-        <div class="info-block">
-          <h3>Peek</h3>
-          <p>Hold a modifier key and click any link to preview it in a floating panel without leaving your current page. If a site disallows embedding, the extension will offer to open it in a normal tab instead.</p>
+          <h3>Inside the Switcher</h3>
+          <div class="tips-grid">
+            <div class="tip-item"><kbd>/</kbd><span>Filter all open tabs</span></div>
+            <div class="tip-item"><kbd>1</kbd>–<kbd>9</kbd><span>Jump directly to a tab</span></div>
+            <div class="tip-item"><kbd>⌫</kbd> / <kbd>W</kbd><span>Close selected tab</span></div>
+            <div class="tip-item"><kbd>M</kbd><span>Mute or unmute tab</span></div>
+            <div class="tip-item"><kbd>←</kbd> <kbd>→</kbd><span>Move selection</span></div>
+            <div class="tip-item"><kbd>Esc</kbd><span>Close without switching</span></div>
+          </div>
         </div>
       </section>
 
@@ -45,7 +51,7 @@
         <div class="setting-item">
           <div class="setting-info">
             <label for="theme">Theme</label>
-            <p class="setting-description">Choose the appearance of the tab switcher</p>
+            <p class="setting-description">Choose the appearance of the tab switcher and Peek panel</p>
           </div>
           <select id="theme">
             <option value="dark">Dark</option>
@@ -57,23 +63,23 @@
         <div class="setting-item">
           <div class="setting-info">
             <label for="accentColor">Accent Color</label>
-            <p class="setting-description">Highlight color for selected tabs</p>
+            <p class="setting-description">Highlight color for selected tabs and indicators</p>
           </div>
           <div class="color-options" id="accentColor" role="group" aria-label="Accent color options">
-            <button class="color-btn" data-color="blue" style="background: #3b82f6;" title="Blue" aria-label="Blue accent color"></button>
-            <button class="color-btn" data-color="purple" style="background: #8b5cf6;" title="Purple" aria-label="Purple accent color"></button>
-            <button class="color-btn" data-color="pink" style="background: #ec4899;" title="Pink" aria-label="Pink accent color"></button>
-            <button class="color-btn" data-color="red" style="background: #ef4444;" title="Red" aria-label="Red accent color"></button>
-            <button class="color-btn" data-color="orange" style="background: #f97316;" title="Orange" aria-label="Orange accent color"></button>
-            <button class="color-btn" data-color="green" style="background: #22c55e;" title="Green" aria-label="Green accent color"></button>
-            <button class="color-btn" data-color="teal" style="background: #14b8a6;" title="Teal" aria-label="Teal accent color"></button>
+            <button type="button" class="color-btn" data-color="blue" style="background: #3b82f6;" title="Blue" aria-label="Blue accent color"></button>
+            <button type="button" class="color-btn" data-color="purple" style="background: #8b5cf6;" title="Purple" aria-label="Purple accent color"></button>
+            <button type="button" class="color-btn" data-color="pink" style="background: #ec4899;" title="Pink" aria-label="Pink accent color"></button>
+            <button type="button" class="color-btn" data-color="red" style="background: #ef4444;" title="Red" aria-label="Red accent color"></button>
+            <button type="button" class="color-btn" data-color="orange" style="background: #f97316;" title="Orange" aria-label="Orange accent color"></button>
+            <button type="button" class="color-btn" data-color="green" style="background: #22c55e;" title="Green" aria-label="Green accent color"></button>
+            <button type="button" class="color-btn" data-color="teal" style="background: #14b8a6;" title="Teal" aria-label="Teal accent color"></button>
           </div>
         </div>
 
         <div class="setting-item">
           <div class="setting-info">
             <label for="previewSize">Preview Size</label>
-            <p class="setting-description">Adjust the size of the tab preview cards</p>
+            <p class="setting-description">Adjust the size of tab preview cards</p>
           </div>
           <div class="slider-control">
             <input type="range" id="previewSize" min="75" max="150" step="5" value="100">
@@ -87,8 +93,19 @@
 
         <div class="setting-item">
           <div class="setting-info">
+            <label for="switcherMode">Switcher Mode</label>
+            <p class="setting-description">Hold modifier &amp; release to switch fast, or tap to keep open with live search</p>
+          </div>
+          <select id="switcherMode">
+            <option value="hold">Hold &amp; Release</option>
+            <option value="sticky">Tap &amp; Stay Open</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
             <label for="maxTabs">Maximum Tabs</label>
-            <p class="setting-description">Maximum number of tabs to show (auto adjusts to screen width)</p>
+            <p class="setting-description">Maximum cards shown before searching (auto fits your screen width)</p>
           </div>
           <select id="maxTabs">
             <option value="auto">Auto (fit to screen)</option>
@@ -96,13 +113,14 @@
             <option value="5">5 tabs</option>
             <option value="7">7 tabs</option>
             <option value="10">10 tabs</option>
+            <option value="15">15 tabs</option>
           </select>
         </div>
 
         <div class="setting-item">
           <div class="setting-info">
             <label for="showPreviews">Show Tab Previews</label>
-            <p class="setting-description">Display screenshot previews of tabs</p>
+            <p class="setting-description">Display locally captured screenshots of visited tabs</p>
           </div>
           <label class="toggle">
             <input type="checkbox" id="showPreviews" checked>
@@ -112,54 +130,80 @@
       </section>
 
       <section class="settings-group">
-        <h2>Peek</h2>
+        <h2>Link Peek</h2>
 
         <div class="setting-item">
           <div class="setting-info">
-            <label for="peekModifier">Modifier Key</label>
-            <p class="setting-description">Hold this key and click a link to peek at it without navigating when the site allows embedding</p>
+            <label for="peekEnabled">Enable Link Peek</label>
+            <p class="setting-description">Hold a modifier key and click any link to preview it in a floating panel</p>
           </div>
-          <select id="peekModifier">
-            <option value="Alt">Option / Alt</option>
-            <option value="Meta">Command / Win</option>
-            <option value="Control">Control</option>
-          </select>
+          <label class="toggle">
+            <input type="checkbox" id="peekEnabled" checked>
+            <span class="toggle-slider"></span>
+          </label>
         </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="peekSize">Window Size</label>
-            <p class="setting-description">Size of the peek preview panel</p>
+        <div class="peek-dependent" id="peekDependent">
+          <div class="setting-item">
+            <div class="setting-info">
+              <label for="peekModifier">Modifier Key</label>
+              <p class="setting-description">Hold only this key while clicking a link to open Peek</p>
+            </div>
+            <select id="peekModifier">
+              <option value="Alt">Option / Alt</option>
+              <option value="Meta">Command / Win</option>
+              <option value="Control">Control</option>
+              <option value="Shift">Shift</option>
+            </select>
           </div>
-          <div class="slider-control">
-            <input type="range" id="peekSize" min="40" max="96" step="1" value="75">
-            <span class="slider-value" id="peekSizeValue">75%</span>
-          </div>
-        </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="peekBlur">Background Blur</label>
-            <p class="setting-description">Blur intensity of the background when peeking</p>
+          <div class="setting-item">
+            <div class="setting-info">
+              <label for="peekSize">Window Size</label>
+              <p class="setting-description">Size of the floating Peek panel</p>
+            </div>
+            <div class="slider-control">
+              <input type="range" id="peekSize" min="40" max="96" step="1" value="75">
+              <span class="slider-value" id="peekSizeValue">75%</span>
+            </div>
           </div>
-          <div class="slider-control">
-            <input type="range" id="peekBlur" min="0" max="20" step="1" value="4">
-            <span class="slider-value" id="peekBlurValue">4px</span>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <label for="peekBlur">Background Blur</label>
+              <p class="setting-description">Blur intensity behind the Peek panel</p>
+            </div>
+            <div class="slider-control">
+              <input type="range" id="peekBlur" min="0" max="20" step="1" value="4">
+              <span class="slider-value" id="peekBlurValue">4px</span>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="settings-group">
-        <h2>Keyboard Shortcuts</h2>
-        <p class="shortcuts-info">
-          Configure your keyboard shortcuts in Chrome's extension settings.
-        </p>
-        <a href="#" id="shortcutsLink" class="shortcuts-btn">Open Keyboard Shortcuts</a>
+        <h2>Data &amp; Maintenance</h2>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Preview Cache</label>
+            <p class="setting-description">Remove all locally cached tab screenshot thumbnails</p>
+          </div>
+          <button type="button" id="clearCacheBtn" class="secondary-btn">Clear Cache</button>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <label>Reset Settings</label>
+            <p class="setting-description">Restore all appearance, behavior, and Peek options to defaults</p>
+          </div>
+          <button type="button" id="resetSettingsBtn" class="secondary-btn">Reset to Defaults</button>
+        </div>
       </section>
     </main>
 
     <footer>
-      <p class="save-status" id="saveStatus"></p>
+      <p class="save-status" id="saveStatus" aria-live="polite"></p>
     </footer>
   </div>
 

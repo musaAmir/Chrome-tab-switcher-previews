@@ -1,34 +1,39 @@
 # Privacy Policy
 
-Tab Switcher Previews processes browsing data locally in order to show tab previews and recent-tab ordering.
+Tab Switcher Previews processes browsing data strictly locally on your device to provide live tab previews, recent-tab ordering, tab search, and optional Link Peek.
 
 ## What the extension accesses
 
-- Open tab metadata such as title, URL, favicon, active tab state, and window membership
-- Visible-tab screenshots captured locally to show preview thumbnails
-- User settings for theme, peek preferences, and tab display behavior
+- Open tab metadata (title, URL, favicon, pinned/audible/muted state, and window membership)
+- Visible-tab screenshots captured locally to render preview thumbnails
+- User preferences for theme, accent color, preview size, switcher mode, and Peek settings
 
 ## How data is used
 
-- Tab metadata is used to build the recent-tab switcher UI
-- Screenshots are stored locally in the browser profile to make previews appear quickly
-- Settings are stored locally so the extension keeps user preferences between sessions
+- Tab metadata is used to build the recent-tab switcher, live tab search, and audio/pin indicators
+- Screenshots are resized and stored locally in `chrome.storage.local` so previews load instantly
+- MRU tab ordering is stored in `chrome.storage.session` and cleared when the browser closes
+- Settings are stored locally in `chrome.storage.local`
+
+## Incognito handling
+
+- Incognito tabs are never captured to the screenshot cache and never receive cached previews from normal windows
 
 ## Data sharing
 
-- The extension does not send browsing history, screenshots, or settings to any remote server
-- The extension does not use analytics, ads, trackers, or third-party APIs
-- Data is not sold or shared with third parties
+- The extension never transmits browsing history, tab metadata, screenshots, or settings to any remote server
+- No analytics, advertising, trackers, or third-party APIs are used
+- No data is sold or shared with third parties
 
-## Storage
+## Storage & user control
 
-- Screenshots and settings are stored with Chrome extension storage on the local device
-- Screenshot cache entries are automatically pruned over time
+- Screenshot cache entries are automatically capped and pruned (max 25 thumbnails)
+- You can clear the local preview cache or reset all settings anytime from **Settings → Data & Maintenance**
 
-## Optional preview behavior
+## Optional Link Peek behavior
 
-- The link peek feature only embeds sites that already allow themselves to be embedded
-- If a site blocks embedding, the extension offers to open that page in a normal browser tab instead
+- Link Peek can be enabled or disabled in Settings and only embeds sites that permit embedding
+- When a site blocks embedding, Link Peek falls back to opening it in a focused popup window or normal tab
 
 ## Contact
 

@@ -1,41 +1,51 @@
-// Options page script for Tab Switcher Previews
+// Options page script for Tab Switcher Previews v3.1.0
 
 const SETTINGS_KEY = 'tabSwitcherSettings';
 const LEGACY_SETTINGS_KEY = 'arcTabSwitcherSettings';
 
-// Default settings
 const defaultSettings = {
   theme: 'dark',
   accentColor: 'blue',
   previewSize: 100,
   maxTabs: 'auto',
   showPreviews: true,
+  switcherMode: 'hold',
+  peekEnabled: true,
   peekModifier: 'Alt',
   peekSize: 75,
   peekBlur: 4
 };
 
-// Load settings from storage
+const accentHex = {
+  blue: '#3b82f6',
+  purple: '#8b5cf6',
+  pink: '#ec4899',
+  red: '#ef4444',
+  orange: '#f97316',
+  green: '#22c55e',
+  teal: '#14b8a6'
+};
+
 async function loadSettings() {
   try {
     const result = await chrome.storage.local.get([SETTINGS_KEY, LEGACY_SETTINGS_KEY]);
-    const settings = result[SETTINGS_KEY] || result[LEGACY_SETTINGS_KEY] || {};
+    const saved = result[SETTINGS_KEY] || result[LEGACY_SETTINGS_KEY] || {};
 
     if (!result[SETTINGS_KEY] && result[LEGACY_SETTINGS_KEY]) {
-      await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+      await chrome.storage.local.set({ [SETTINGS_KEY]: saved });
     }
 
-    return { ...defaultSettings, ...settings };
+    return { ...defaultSettings, ...saved };
   } catch (error) {
     console.error('Failed to load settings:', error);
-    return defaultSettings;
+    return { ...defaultSettings };
   }
 }
 
-// Save settings to storage
 async function saveSettings(settings) {
   try {
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+    chrome.runtime.sendMessage({ action: 'settingsUpdated' }).catch(() => {});
     showSaveStatus('Settings saved');
   } catch (error) {
     console.error('Failed to save settings:', error);
@@ -43,7 +53,6 @@ async function saveSettings(settings) {
   }
 }
 
-// Show save status message
 let saveStatusTimeout = null;
 function showSaveStatus(message, isError = false) {
   const statusEl = document.getElementById('saveStatus');
@@ -57,11 +66,10 @@ function showSaveStatus(message, isError = false) {
   saveStatusTimeout = setTimeout(() => {
     statusEl.style.opacity = '0';
     saveStatusTimeout = null;
-  }, 2000);
+  }, 2200);
 }
 
-// Apply theme to options page body
-function applyOptionsTheme(theme) {
+function applyOptionsTheme(theme, accent) {
   document.body.classList.remove('dark-theme', 'light-theme', 'auto-theme');
   if (theme === 'system') {
     document.body.classList.add('auto-theme');
@@ -70,64 +78,85 @@ function applyOptionsTheme(theme) {
   } else {
     document.body.classList.add('dark-theme');
   }
+
+  document.documentElement.style.setProperty('--accent', accentHex[accent] || accentHex.blue);
 }
 
-// Apply settings to UI
+function updatePeekDependentUI(enabled) {
+  const container = document.getElementById('peekDependent');
+  if (container) {
+    container.classList.toggle('disabled', !enabled);
+  }
+}
+
 function applySettingsToUI(settings) {
-  // Theme
   document.getElementById('theme').value = settings.theme;
 
-  // Accent color
-  document.querySelectorAll('.color-btn').forEach(btn => {
-    btn.classList.toggle('selected', btn.dataset.color === settings.accentColor);
+  document.querySelectorAll('.color-btn').forEach((btn) => {
+    const selected = btn.dataset.color === settings.accentColor;
+    btn.classList.toggle('selected', selected);
+    btn.setAttribute('aria-pressed', String(selected));
   });
 
-  // Preview size
   document.getElementById('previewSize').value = settings.previewSize;
   document.getElementById('previewSizeValue').textContent = settings.previewSize + '%';
 
-  // Max tabs
+  document.getElementById('switcherMode').value = settings.switcherMode;
   document.getElementById('maxTabs').value = settings.maxTabs;
-
-  // Show previews
   document.getElementById('showPreviews').checked = settings.showPreviews;
 
-  // Peek modifier
+  document.getElementById('peekEnabled').checked = settings.peekEnabled !== false;
+  updatePeekDependentUI(settings.peekEnabled !== false);
   document.getElementById('peekModifier').value = settings.peekModifier;
-
-  // Peek size
   document.getElementById('peekSize').value = settings.peekSize;
   document.getElementById('peekSizeValue').textContent = settings.peekSize + '%';
-
-  // Peek blur
   document.getElementById('peekBlur').value = settings.peekBlur;
   document.getElementById('peekBlurValue').textContent = settings.peekBlur + 'px';
 }
 
-// Initialize the options page
-async function init() {
-  const settings = await loadSettings();
-  applySettingsToUI(settings);
-  applyOptionsTheme(settings.theme);
+async function loadAssignedShortcuts() {
+  try {
+    const manifest = chrome.runtime.getManifest();
+    const versionEl = document.getElementById('versionLabel');
+    if (versionEl && manifest?.version) {
+      versionEl.textContent = `Version ${manifest.version}`;
+    }
 
-  // Theme change
+    if (chrome.commands?.getAll) {
+      const commands = await chrome.commands.getAll();
+      const forward = commands.find((c) => c.name === 'tab-switcher-forward');
+      const backward = commands.find((c) => c.name === 'tab-switcher-backward');
+      const forwardEl = document.getElementById('shortcutForward');
+      const backwardEl = document.getElementById('shortcutBackward');
+      if (forwardEl) forwardEl.textContent = forward?.shortcut || 'Not set';
+      if (backwardEl) backwardEl.textContent = backward?.shortcut || 'Not set';
+    }
+  } catch (error) {
+    // Keep fallback labels if commands API is unavailable
+  }
+}
+
+async function init() {
+  let settings = await loadSettings();
+  applySettingsToUI(settings);
+  applyOptionsTheme(settings.theme, settings.accentColor);
+  loadAssignedShortcuts();
+
   document.getElementById('theme').addEventListener('change', async (e) => {
     settings.theme = e.target.value;
-    applyOptionsTheme(settings.theme);
+    applyOptionsTheme(settings.theme, settings.accentColor);
     await saveSettings(settings);
   });
 
-  // Accent color change
-  document.querySelectorAll('.color-btn').forEach(btn => {
+  document.querySelectorAll('.color-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
       settings.accentColor = btn.dataset.color;
+      applySettingsToUI(settings);
+      applyOptionsTheme(settings.theme, settings.accentColor);
       await saveSettings(settings);
     });
   });
 
-  // Preview size change
   document.getElementById('previewSize').addEventListener('input', (e) => {
     document.getElementById('previewSizeValue').textContent = e.target.value + '%';
   });
@@ -136,25 +165,32 @@ async function init() {
     await saveSettings(settings);
   });
 
-  // Max tabs change
+  document.getElementById('switcherMode').addEventListener('change', async (e) => {
+    settings.switcherMode = e.target.value;
+    await saveSettings(settings);
+  });
+
   document.getElementById('maxTabs').addEventListener('change', async (e) => {
     settings.maxTabs = e.target.value;
     await saveSettings(settings);
   });
 
-  // Show previews change
   document.getElementById('showPreviews').addEventListener('change', async (e) => {
     settings.showPreviews = e.target.checked;
     await saveSettings(settings);
   });
 
-  // Peek modifier change
+  document.getElementById('peekEnabled').addEventListener('change', async (e) => {
+    settings.peekEnabled = e.target.checked;
+    updatePeekDependentUI(settings.peekEnabled);
+    await saveSettings(settings);
+  });
+
   document.getElementById('peekModifier').addEventListener('change', async (e) => {
     settings.peekModifier = e.target.value;
     await saveSettings(settings);
   });
 
-  // Peek size change
   document.getElementById('peekSize').addEventListener('input', (e) => {
     document.getElementById('peekSizeValue').textContent = e.target.value + '%';
   });
@@ -163,7 +199,6 @@ async function init() {
     await saveSettings(settings);
   });
 
-  // Peek blur change
   document.getElementById('peekBlur').addEventListener('input', (e) => {
     document.getElementById('peekBlurValue').textContent = e.target.value + 'px';
   });
@@ -172,16 +207,27 @@ async function init() {
     await saveSettings(settings);
   });
 
-  // Shortcuts links - open Chrome shortcuts page
-  document.getElementById('shortcutsLink').addEventListener('click', (e) => {
-    e.preventDefault();
-    chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  document.getElementById('clearCacheBtn').addEventListener('click', async () => {
+    try {
+      await chrome.runtime.sendMessage({ action: 'clearScreenshotCache' });
+      showSaveStatus('Preview cache cleared');
+    } catch (error) {
+      showSaveStatus('Failed to clear cache', true);
+    }
   });
+
+  document.getElementById('resetSettingsBtn').addEventListener('click', async () => {
+    settings = { ...defaultSettings };
+    applySettingsToUI(settings);
+    applyOptionsTheme(settings.theme, settings.accentColor);
+    await saveSettings(settings);
+    showSaveStatus('Settings reset to defaults');
+  });
+
   document.getElementById('shortcutsLinkTop').addEventListener('click', (e) => {
     e.preventDefault();
     chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
   });
 }
 
-// Start when DOM is ready
 document.addEventListener('DOMContentLoaded', init);
