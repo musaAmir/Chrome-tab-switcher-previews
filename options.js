@@ -1,4 +1,4 @@
-// Options page script for Tab Switcher Previews v3.1.0
+// Options page script for Tab Switcher Previews v3.1.1
 
 const SETTINGS_KEY = 'tabSwitcherSettings';
 const LEGACY_SETTINGS_KEY = 'arcTabSwitcherSettings';
