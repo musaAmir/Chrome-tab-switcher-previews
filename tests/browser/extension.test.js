@@ -30,7 +30,7 @@ beforeEach(async () => {
   await focusWindow(page);
 });
 afterEach(async () => {
-  xdotool('keyup', 'ctrl', 'keyup', 'alt');
+  xdotool('keyup', 'alt');
   await context?.close();
 });
 
@@ -70,21 +70,21 @@ const front = async () =>
   (await worker.evaluate(() => chrome.tabs.query({ active: true, lastFocusedWindow: true })))[0].title;
 const frontIs = (title) => until(async () => (await front()) === title, `${title} in front`);
 
-// Holds Ctrl and taps 2, as a person does, and leaves Ctrl down.
+// Holds Alt and taps X, as a person does, and leaves Alt down.
 async function holdOpen() {
-  xdotool('keydown', 'ctrl', 'key', '2');
+  xdotool('keydown', 'alt', 'key', 'x');
   await until(async () => (await switcher()).open, 'the switcher');
 }
-const release = () => xdotool('keyup', 'ctrl');
+const release = () => xdotool('keyup', 'alt');
 
 test('Chrome gives both shortcuts their keys', async () => {
   const commands = await worker.evaluate(() => chrome.commands.getAll());
-  assert.equal(commands.find((c) => c.name === 'tab-switcher-forward').shortcut, 'Ctrl+2');
-  assert.equal(commands.find((c) => c.name === 'tab-switcher-backward').shortcut, 'Ctrl+3');
+  assert.equal(commands.find((c) => c.name === 'tab-switcher-forward').shortcut, 'Alt+X');
+  assert.equal(commands.find((c) => c.name === 'tab-switcher-backward').shortcut, 'Alt+Shift+X');
 });
 
 test('a quick tap goes to the previous tab', async () => {
-  xdotool('key', 'ctrl+2');
+  xdotool('key', 'alt+x');
   await frontIs('Gamma');
 });
 
@@ -92,11 +92,11 @@ test('holding the modifier steps through the tabs, releasing it switches', async
   await holdOpen();
   assert.deepEqual((await switcher()).titles, ['Delta', 'Gamma', 'Beta', 'Alpha']);
   assert.equal((await switcher()).selected, 'Gamma');
-  xdotool('key', '2');
+  xdotool('key', 'x');
   await until(async () => (await switcher()).selected === 'Beta', 'the next tab');
-  xdotool('key', '3');
+  xdotool('key', 'shift+x');
   await until(async () => (await switcher()).selected === 'Gamma', 'the tab before');
-  xdotool('key', '2');
+  xdotool('key', 'x');
   await until(async () => (await switcher()).selected === 'Beta', 'the next tab');
   release();
   await frontIs('Beta');
@@ -158,7 +158,7 @@ test('previews are taken, and turning them off removes them', async () => {
   const options = await context.newPage();
   await options.goto(`chrome-extension://${id}/options.html`);
   await sleep(300);
-  await options.setChecked('#showPreviews', false, { force: true });
+  await options.click('label.toggle:has(#showPreviews)');
   await until(async () => (await saved()).length === 0, 'the previews to be removed');
   await page.bringToFront();
   await sleep(1500);

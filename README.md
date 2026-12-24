@@ -15,7 +15,7 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 
 ## Keyboard Controls
 
-- **Switch forward / backward:** `Ctrl+2` / `Ctrl+3` (customizable at `chrome://extensions/shortcuts`)
+- **Switch forward / backward:** `Ctrl+2` / `Ctrl+3` on a Mac, `Alt+X` / `Alt+Shift+X` on Windows and Linux (customizable at `chrome://extensions/shortcuts`)
 - **Inside the switcher:**
   - `←` / `→` / `Tab`: Move selection
   - `Enter` (or release modifier in Hold mode): Switch to selected tab
