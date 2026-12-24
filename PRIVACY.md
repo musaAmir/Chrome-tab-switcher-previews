@@ -28,6 +28,7 @@ Tab Switcher Previews processes browsing data strictly locally on your device to
 ## Storage & user control
 
 - Screenshot cache entries are automatically capped and pruned (max 25 thumbnails)
+- Turning off **Show Tab Previews** stops capturing screenshots and deletes the saved ones
 - You can clear the local preview cache or reset all settings anytime from **Settings → Data & Maintenance**
 
 ## Optional Link Peek behavior

@@ -130,6 +130,24 @@ async function shrinkScreenshot(dataUrl) {
   }
 }
 
+const SETTINGS_KEY = 'tabSwitcherSettings';
+const LEGACY_SETTINGS_KEY = 'arcTabSwitcherSettings';
+
+async function arePreviewsEnabled() {
+  const stored = await chrome.storage.local.get([SETTINGS_KEY, LEGACY_SETTINGS_KEY]);
+  const settings = stored[SETTINGS_KEY] || stored[LEGACY_SETTINGS_KEY];
+  return settings?.showPreviews !== false;
+}
+
+// Turning previews off means no screenshots, not just hidden ones
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes[SETTINGS_KEY]) return;
+  const { oldValue, newValue } = changes[SETTINGS_KEY];
+  if (newValue?.showPreviews === false && oldValue?.showPreviews !== false) {
+    clearAllScreenshots();
+  }
+});
+
 async function setScreenshot(tabId, dataUrl, url = null) {
   await cacheInitPromise;
   tabScreenshotCache.set(tabId, { dataUrl, timestamp: Date.now(), url });
@@ -204,9 +222,16 @@ let captureInProgress = false;
 let pendingCaptureTimeout = null;
 
 async function captureScreenshot(tabId, windowId) {
-  if (captureInProgress || isSwitcherBlockingCapture()) return;
+  if (isSwitcherBlockingCapture()) return;
+  if (captureInProgress) {
+    // Another tab is being captured. Try again instead of leaving this one without a preview.
+    if (!pendingCaptureTimeout) scheduleCaptureScreenshot(tabId, windowId, 500);
+    return;
+  }
   captureInProgress = true;
   try {
+    if (!(await arePreviewsEnabled())) return;
+
     const [currentActiveTab] = await chrome.tabs.query({ active: true, windowId });
     if (!currentActiveTab || currentActiveTab.id !== tabId) return;
 
@@ -222,6 +247,7 @@ async function captureScreenshot(tabId, windowId) {
     // Re-check tab URL in case it navigated while shrinking
     const latestTab = await chrome.tabs.get(tabId).catch(() => null);
     if (!latestTab || latestTab.incognito || latestTab.url !== tab.url) return;
+    if (!(await arePreviewsEnabled())) return;
     await setScreenshot(tabId, shrunk, tab.url);
   } catch (error) {
     // Ignore errors for restricted pages or closing windows
@@ -460,6 +486,26 @@ function watchFramesForSwitcherKeys(tabId) {
     .catch(() => {});
 }
 
+// Same problem for Link Peek: once the user clicks in the preview, Escape stays in its frame
+function watchPeekFrameForEscape(tabId, frameName) {
+  chrome.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      injectImmediately: true,
+      args: [frameName],
+      func: (name) => {
+        if (window === window.top || window.name !== name || window.tabSwitcherWatchingPeek) return;
+        window.tabSwitcherWatchingPeek = true;
+        // Not in the capture phase: a page that closes its own dialog with Escape goes first
+        window.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape' || !e.isTrusted || e.defaultPrevented) return;
+          chrome.runtime.sendMessage({ action: 'peekFrameEscape' }).catch(() => {});
+        });
+      }
+    })
+    .catch(() => {});
+}
+
 // Build serialized tab payloads with screenshots (lightweight fields only)
 function buildTabListPayload(sortedTabs, isIncognito) {
   return sortedTabs.map((t, idx) => ({
@@ -611,8 +657,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ success: false, error: 'Only http(s) URLs can be opened.' });
       return;
     }
+    // Next to the page the link was on, in the same window
     chrome.tabs
-      .create({ url: request.url })
+      .create({
+        url: request.url,
+        ...(sender.tab && {
+          windowId: sender.tab.windowId,
+          index: sender.tab.index + 1,
+          openerTabId: sender.tab.id
+        })
+      })
+      .catch(() => chrome.tabs.create({ url: request.url }))
       .then(() => sendResponse({ success: true }))
       .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
@@ -634,6 +689,20 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       )
       .catch(() => sendResponse({ reachable: true }));
     return true;
+  }
+
+  if (request.action === 'watchPeekFrame') {
+    if (sender.tab?.id !== undefined) watchPeekFrameForEscape(sender.tab.id, request.frameName);
+    sendResponse({ success: true });
+    return;
+  }
+
+  if (request.action === 'peekFrameEscape') {
+    if (sender.tab?.id !== undefined) {
+      chrome.tabs.sendMessage(sender.tab.id, { action: 'closePeek' }, { frameId: 0 }).catch(() => {});
+    }
+    sendResponse({ success: true });
+    return;
   }
 
   if (request.action === 'switcherShown') {

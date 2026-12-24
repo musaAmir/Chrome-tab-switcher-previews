@@ -35,15 +35,15 @@
   "commands": {
     "tab-switcher-forward": {
       "suggested_key": {
-        "default": "Ctrl+2",
-        "mac": "Ctrl+2"
+        "default": "Alt+X",
+        "mac": "MacCtrl+2"
       },
       "description": "Show tab switcher and go forward"
     },
     "tab-switcher-backward": {
       "suggested_key": {
-        "default": "Ctrl+3",
-        "mac": "Ctrl+3"
+        "default": "Alt+Z",
+        "mac": "MacCtrl+3"
       },
       "description": "Show tab switcher and go backward"
     }

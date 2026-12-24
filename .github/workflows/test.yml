@@ -1,0 +1,30 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - name: Install Chromium, and tools to press real keys in it
+        run: |
+          npx playwright install --with-deps --no-shell chromium
+          sudo apt-get install -y openbox xdotool
+      - name: Try the extension in Chromium
+        shell: xvfb-run -a -s "-screen 0 1280x900x24" bash -e {0}
+        run: |
+          openbox &
+          sleep 1
+          npm run test:browser
