@@ -35,6 +35,8 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 
 `npm install` and `npm test` (only needed for development, leave `node_modules` out of the store upload).
 
+GitHub also runs `npm run test:browser` on every pull request: it loads the extension in Chromium and presses real keys. See `.github/workflows/test.yml` for what it needs.
+
 ## License
 
 MIT
