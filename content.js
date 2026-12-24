@@ -9,6 +9,7 @@ let cardElements = [];
 let currentTabId = null;
 let selectedIndex = 0;
 let searchQuery = '';
+let focusBeforeSearch = null; // Given back when the switcher closes
 
 // Track modifier key states
 let ctrlPressed = false;
@@ -332,8 +333,19 @@ function pinAndFocusSearch() {
   const bar = shadowRoot.getElementById('tab-switcher-search-bar');
   const input = shadowRoot.getElementById('tab-switcher-search-input');
   if (bar) bar.classList.add('visible');
-  if (input) {
-    input.focus();
+  if (input) focusSearchInput(input);
+}
+
+function focusSearchInput(input) {
+  if (!focusBeforeSearch) focusBeforeSearch = document.activeElement;
+  input.focus();
+}
+
+function restorePageFocus() {
+  const element = focusBeforeSearch;
+  focusBeforeSearch = null;
+  if (element && element !== document.body && element.isConnected) {
+    element.focus({ preventScroll: true });
   }
 }
 
@@ -568,6 +580,8 @@ async function showSwitcher() {
   overlay.id = 'tab-switcher-overlay';
   overlay.className = `theme-${theme}`;
   overlay.style.visibility = 'hidden';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', 'Switch tab');
   overlay.innerHTML = `
     <div class="tab-switcher-container">
       <div class="tab-switcher-search-bar${switcherPinned ? ' visible' : ''}" id="tab-switcher-search-bar">
@@ -580,6 +594,7 @@ async function showSwitcher() {
           id="tab-switcher-search-input"
           class="tab-switcher-search-input"
           placeholder="Filter open tabs by title or site..."
+          aria-label="Filter open tabs by title or site"
           autocomplete="off"
           spellcheck="false"
         />
@@ -587,12 +602,12 @@ async function showSwitcher() {
       </div>
       <div class="tab-switcher-grid" id="tab-switcher-grid"></div>
       <div class="tab-switcher-footer">
-        <div class="tab-switcher-active-meta">
+        <div class="tab-switcher-active-meta" aria-live="polite">
           <span class="tab-switcher-active-title" id="tab-switcher-active-title"></span>
           <span class="tab-switcher-active-url" id="tab-switcher-active-url"></span>
         </div>
         <div class="tab-switcher-hints">
-          <button type="button" class="tab-switcher-hint-btn" id="tab-switcher-search-trigger" title="Filter all open tabs">
+          <button type="button" class="tab-switcher-hint-btn" id="tab-switcher-search-trigger" title="Filter all open tabs (/ or F)">
             <kbd class="tab-switcher-kbd">/</kbd> Search
           </button>
           <span class="tab-switcher-hint-item"><kbd class="tab-switcher-kbd">⌫</kbd> Close</span>
@@ -630,7 +645,7 @@ async function showSwitcher() {
       renderGrid();
     });
     if (switcherPinned) {
-      searchInput.focus();
+      focusSearchInput(searchInput);
     }
   }
 
@@ -665,6 +680,7 @@ function hideSwitcher() {
   if (host) host.remove();
   shadowRoot = null;
   cardElements = [];
+  restorePageFocus();
 
   switcherVisible = false;
   switcherPinned = false;
@@ -705,6 +721,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           switchToTab(visibleTabs[selectedIndex].id);
         }
         sendResponse({ success: true });
+      } else if (request.action === 'closePeek') {
+        closePeek();
+        sendResponse({ success: true });
       } else if (request.action === 'toggleSwitcher') {
         allWindowTabs = request.tabs || [];
         currentTabId = request.currentTabId;
@@ -740,13 +759,35 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   return true;
 });
 
+const MODIFIER_KEYS = ['Control', 'Meta', 'Alt', 'Shift'];
+
+// The key as printed on the keyboard. On a Mac, Option turns letters and digits into symbols.
+function getActionKey(e) {
+  if (e.altKey) {
+    const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code || '');
+    if (match) return (match[1] || match[2]).toLowerCase();
+    if (e.code === 'Slash') return '/';
+  }
+  return e.key.toLowerCase();
+}
+
 function handleGlobalKeydown(e) {
+  // Events made up by the page must not close, mute or switch tabs
+  if (!e.isTrusted || !e.key) return;
+
   if (e.key === 'Control') ctrlPressed = true;
   if (e.key === 'Meta') metaPressed = true;
   if (e.key === 'Shift') shiftPressed = true;
   if (e.key === 'Alt') altPressed = true;
 
   if (!switcherVisible) return;
+
+  // The page still sees keys typed in our search field, but not that it is a text field, so its
+  // own shortcuts would fire: typing "m" in the switcher on YouTube muted the video.
+  if (!MODIFIER_KEYS.includes(e.key)) e.stopImmediatePropagation();
+
+  // Enter and arrows belong to the input method while it is composing text
+  if (e.isComposing) return;
 
   if (e.key === 'Escape') {
     e.preventDefault();
@@ -788,57 +829,59 @@ function handleGlobalKeydown(e) {
     return;
   }
 
-  const typingInSearch = isSearchInputFocused();
+  if (isSearchInputFocused()) return;
 
-  // "/" opens and focuses live search (pins the switcher open)
-  if (!typingInSearch && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  // In hold mode the shortcut's modifier is still down here, so it can't be a reason to ignore
+  // the key. Once the switcher is pinned, Ctrl/Cmd/Alt combinations belong to the browser again.
+  if (switcherPinned && (e.ctrlKey || e.metaKey || e.altKey)) return;
+
+  const key = getActionKey(e);
+
+  // "/" or "f" opens and focuses live search (pins the switcher open).
+  // On many keyboards "/" needs Shift, which is awkward together with the held modifier.
+  if (key === '/' || key === 'f') {
     e.preventDefault();
-    e.stopPropagation();
     pinAndFocusSearch();
     return;
   }
 
-  // When not typing in search, offer quick actions: Backspace/Delete/W (close), M (mute), 1-9 (jump)
-  if (!typingInSearch) {
-    if (e.key === 'Backspace' || e.key === 'Delete' || (e.key.toLowerCase() === 'w' && !e.metaKey && !e.ctrlKey && !e.altKey)) {
-      if (visibleTabs[selectedIndex]) {
-        e.preventDefault();
-        e.stopPropagation();
-        switcherPinned = true;
-        closeTabFromSwitcher(visibleTabs[selectedIndex].id);
-      }
-      return;
-    }
+  // Quick actions: Backspace/Delete/W (close), M (mute), 1-9 (jump)
+  const selectedTab = visibleTabs[selectedIndex];
+  if (key === 'backspace' || key === 'delete' || key === 'w') {
+    if (!selectedTab) return;
+    e.preventDefault();
+    switcherPinned = true;
+    closeTabFromSwitcher(selectedTab.id);
+    return;
+  }
 
-    if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      if (visibleTabs[selectedIndex]) {
-        e.preventDefault();
-        e.stopPropagation();
-        switcherPinned = true;
-        toggleMuteFromSwitcher(visibleTabs[selectedIndex].id);
-      }
-      return;
-    }
+  if (key === 'm') {
+    if (!selectedTab) return;
+    e.preventDefault();
+    switcherPinned = true;
+    toggleMuteFromSwitcher(selectedTab.id);
+    return;
+  }
 
-    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const idx = parseInt(e.key, 10) - 1;
-      if (visibleTabs[idx]) {
-        e.preventDefault();
-        e.stopPropagation();
-        switchToTab(visibleTabs[idx].id);
-      }
-    }
+  if (/^[1-9]$/.test(key)) {
+    const tab = visibleTabs[parseInt(key, 10) - 1];
+    if (!tab) return;
+    e.preventDefault();
+    switchToTab(tab.id);
   }
 }
 
 function handleGlobalKeyup(e) {
+  if (!e.isTrusted || !e.key) return;
+
+  if (switcherVisible && !MODIFIER_KEYS.includes(e.key)) e.stopImmediatePropagation();
+
   ctrlPressed = e.ctrlKey;
   metaPressed = e.metaKey;
   shiftPressed = e.shiftKey;
   altPressed = e.altKey;
 
-  const isModifierKey =
-    e.key === 'Control' || e.key === 'Meta' || e.key === 'Alt' || e.key === 'Shift';
+  const isModifierKey = MODIFIER_KEYS.includes(e.key);
   if (isModifierKey && !ctrlPressed && !metaPressed && !altPressed && !shiftPressed) {
     lastModifierReleaseAt = Date.now();
   }
@@ -855,8 +898,14 @@ function handleGlobalKeyup(e) {
   }
 }
 
-document.addEventListener('keydown', handleGlobalKeydown, true);
-document.addEventListener('keyup', handleGlobalKeyup, true);
+function handleGlobalKeypress(e) {
+  if (switcherVisible) e.stopImmediatePropagation();
+}
+
+// On window, so we come before anything the page listens for on document
+window.addEventListener('keydown', handleGlobalKeydown, true);
+window.addEventListener('keypress', handleGlobalKeypress, true);
+window.addEventListener('keyup', handleGlobalKeyup, true);
 
 // ========== PEEK FEATURE ==========
 
@@ -1218,6 +1267,8 @@ async function openPeek(url, title) {
 
   iframe.addEventListener('load', async () => {
     loading.classList.add('loaded');
+    // Escape pressed inside the previewed page never reaches this document
+    sendMsg({ action: 'watchPeekFrame', frameName: PEEK_FRAME_NAME });
 
     if (!embedChecked) {
       embedChecked = true;

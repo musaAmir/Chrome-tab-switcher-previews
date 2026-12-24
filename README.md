@@ -6,7 +6,7 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 
 - **MRU Tab Switching** — Orders your window's tabs by most recently used so your active workflow is always one keystroke away.
 - **Live Page Previews** — Captures local screenshot thumbnails automatically as you browse (with theme-aware placeholders for unvisited tabs).
-- **Instant Tab Search (`/`)** — Press `/` (or switch to Tap & Stay Open mode) to filter every open tab in your window by title or site.
+- **Instant Tab Search (`/` or `F`)** — Press `/` or `F` (or switch to Tap & Stay Open mode) to filter every open tab in your window by title or site.
 - **Quick Tab Actions** — Press `Backspace` / `W` or middle-click to close tabs, press `M` or click the audio badge to mute/unmute, and press `1`–`9` to jump straight to any card.
 - **Two Switching Modes** — Classic **Hold & Release** (fast Alt-Tab style) or **Tap & Stay Open** for interactive browsing and filtering.
 - **Floating Link Peek** — Hold a modifier key (configurable, or toggleable off) and click any link to preview it in a floating panel with Copy Link, Open in Tab, and automatic popup fallback for sites that block embedding.
@@ -19,7 +19,7 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 - **Inside the switcher:**
   - `←` / `→` / `Tab`: Move selection
   - `Enter` (or release modifier in Hold mode): Switch to selected tab
-  - `/`: Pin open & filter all tabs by title or URL
+  - `/` or `F`: Pin open & filter all tabs by title or URL
   - `1`–`9`: Jump directly to tab 1–9
   - `Backspace` / `Delete` / `W` / Middle-click / `×`: Close tab
   - `M` / Click audio badge: Mute or unmute tab
@@ -30,6 +30,10 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 - Screenshot previews, settings, and MRU tab order stay strictly on your device using Chrome extension storage.
 - Incognito tabs are never captured to disk and never read from the normal-window screenshot cache.
 - Zero analytics, ads, trackers, or external servers.
+
+## Tests
+
+`npm install` and `npm test` (only needed for development, leave `node_modules` out of the store upload).
 
 ## License
 

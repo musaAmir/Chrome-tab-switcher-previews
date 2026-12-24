@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Development only. Nothing here is part of the extension.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}
