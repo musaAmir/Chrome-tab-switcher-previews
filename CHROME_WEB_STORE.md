@@ -1,4 +1,4 @@
-# Chrome Web Store Publishing Notes (v3.1.0)
+# Chrome Web Store Publishing Notes (v3.1.1)
 
 ## Summary (118 / 132 chars)
 
@@ -10,8 +10,14 @@ Tab Switcher Previews brings a fast, polished, keyboard-first tab switcher to Ch
 
 Cycle through your most recently used tabs with real screenshot previews, filter every open tab in an instant, close or mute tabs without leaving the switcher, and preview links in a floating Peek panel.
 
+WHAT'S NEW IN 3.1.1:
+• The switcher keys (/, F, 1–9, M, W, Backspace) work while you still hold the shortcut
+• New installs get shortcuts that Chrome really assigns: Ctrl+2 and Ctrl+3 on a Mac, Alt+X and Alt+Z on Windows and Linux
+• Turning previews off stops the screenshots and deletes the saved ones
+• The page no longer reacts to what you type in the switcher
+
 WHAT'S NEW IN 3.1:
-• Instant tab search — press "/" inside the switcher to filter all open tabs by title or site
+• Instant tab search — press "/" or F inside the switcher to filter all open tabs by title or site
 • Quick tab actions — close tabs with Backspace, W, middle-click, or the card × button; mute/unmute audible tabs with M or the audio pill; jump straight to cards 1–9
 • Two switching modes — classic Hold & Release for instant switching, or Tap & Stay Open for interactive browsing
 • Restricted-page fallback — pressing your shortcut on New Tab, chrome://, or Web Store pages jumps straight back to your previous tab

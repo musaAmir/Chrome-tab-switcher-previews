@@ -1,4 +1,4 @@
-// Content script for Tab Switcher Previews v3.1.0
+// Content script for Tab Switcher Previews v3.1.1
 
 let switcherVisible = false;
 let switcherPinned = false; // Stay open for search/interactive mode even after modifier release
