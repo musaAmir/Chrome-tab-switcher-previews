@@ -27,7 +27,7 @@ KEY FEATURES:
 • Floating Link Peek with automatic popup fallback for sites that block embedding
 
 KEYBOARD CONTROLS:
-• Default shortcuts: Ctrl+2 (forward) and Ctrl+3 (backward) on a Mac, Alt+X and Alt+Shift+X on Windows and Linux — customize anytime at chrome://extensions/shortcuts
+• Default shortcuts: Ctrl+2 (forward) and Ctrl+3 (backward) on a Mac, Alt+X and Alt+Z on Windows and Linux — customize anytime at chrome://extensions/shortcuts
 • Inside the switcher: Arrows / Tab to move · / to search · 1–9 to jump · Backspace / W to close · M to mute · Enter to switch · Esc to cancel
 
 PRIVACY FIRST:

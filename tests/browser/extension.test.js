@@ -80,7 +80,7 @@ const release = () => xdotool('keyup', 'alt');
 test('Chrome gives both shortcuts their keys', async () => {
   const commands = await worker.evaluate(() => chrome.commands.getAll());
   assert.equal(commands.find((c) => c.name === 'tab-switcher-forward').shortcut, 'Alt+X');
-  assert.equal(commands.find((c) => c.name === 'tab-switcher-backward').shortcut, 'Alt+Shift+X');
+  assert.equal(commands.find((c) => c.name === 'tab-switcher-backward').shortcut, 'Alt+Z');
 });
 
 test('a quick tap goes to the previous tab', async () => {
@@ -94,7 +94,7 @@ test('holding the modifier steps through the tabs, releasing it switches', async
   assert.equal((await switcher()).selected, 'Gamma');
   xdotool('key', 'x');
   await until(async () => (await switcher()).selected === 'Beta', 'the next tab');
-  xdotool('key', 'shift+x');
+  xdotool('key', 'z');
   await until(async () => (await switcher()).selected === 'Gamma', 'the tab before');
   xdotool('key', 'x');
   await until(async () => (await switcher()).selected === 'Beta', 'the next tab');
@@ -140,7 +140,8 @@ for (const key of ['slash', 'f']) {
 
 test('Escape closes the switcher and stays on the tab', async () => {
   await holdOpen();
-  xdotool('key', 'Escape');
+  // Not with xdotool: the desktop takes Alt+Escape for itself
+  await page.keyboard.press('Escape');
   await until(async () => !(await switcher()).open, 'the switcher to close');
   release();
   await sleep(300);

@@ -42,7 +42,7 @@
     },
     "tab-switcher-backward": {
       "suggested_key": {
-        "default": "Alt+Shift+X",
+        "default": "Alt+Z",
         "mac": "MacCtrl+3"
       },
       "description": "Show tab switcher and go backward"
