@@ -1,4 +1,4 @@
-# Chrome Web Store Publishing Notes (v3.1.1)
+# Chrome Web Store Publishing Notes (v3.2.0)
 
 ## Summary (118 / 132 chars)
 
@@ -9,6 +9,15 @@ Fast MRU tab switcher with live page previews, instant tab search, quick close, 
 Tab Switcher Previews brings a fast, polished, keyboard-first tab switcher to Chrome — inspired by Arc and macOS Cmd+Tab.
 
 Cycle through your most recently used tabs with real screenshot previews, filter every open tab in an instant, close or mute tabs without leaving the switcher, and preview links in a floating Peek panel.
+
+WHAT'S NEW IN 3.2:
+• New look — a cleaner switcher with bigger previews, and a Link Peek panel to match
+• Jump straight back to your last tab with Alt+Q (Option+Q on a Mac), on any page
+• See every tab in the window — the row scrolls, and a small count shows how many more there are
+• Previews show up far more reliably, also after short visits and in web apps
+• Simpler settings page with a live example of your own switcher
+• Prefer Ctrl+Tab? Settings has the steps for switching it over
+• The switcher no longer stays open after a quick tap on a busy computer
 
 WHAT'S NEW IN 3.1.1:
 • The switcher keys (/, F, 1–9, M, W, Backspace) work while you still hold the shortcut
@@ -34,6 +43,7 @@ KEY FEATURES:
 
 KEYBOARD CONTROLS:
 • Default shortcuts: Ctrl+2 (forward) and Ctrl+3 (backward) on a Mac, Alt+X and Alt+Z on Windows and Linux — customize anytime at chrome://extensions/shortcuts
+• Jump back to your last tab: Alt+Q (Option+Q on a Mac)
 • Inside the switcher: Arrows / Tab to move · / to search · 1–9 to jump · Backspace / W to close · M to mute · Enter to switch · Esc to cancel
 
 PRIVACY FIRST:

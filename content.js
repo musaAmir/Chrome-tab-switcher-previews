@@ -1,4 +1,4 @@
-// Content script for Tab Switcher Previews v3.1.1
+// Content script for Tab Switcher Previews v3.2.0
 
 let switcherVisible = false;
 let switcherPinned = false; // Stay open for search/interactive mode even after modifier release
@@ -19,7 +19,7 @@ let altPressed = false;
 
 // Short window to catch a fast shortcut tap released just before the switcher opens
 let lastModifierReleaseAt = 0;
-const QUICK_TAP_WINDOW_MS = 350;
+const QUICK_TAP_WINDOW_MS = 1000; // Chrome may have to start the background worker first
 
 // Safety timeout to auto-close switcher if stuck in hold-and-release mode
 let safetyTimeout = null;
