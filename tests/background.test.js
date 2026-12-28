@@ -8,14 +8,14 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf
 const SETTINGS = 'tabSwitcherSettings';
 const CACHE = 'tabScreenshotCacheV2';
 
-async function load({ settings, captureTime = 0 } = {}) {
+async function load({ settings, captureTime = 0, tabCount = 2 } = {}) {
   const store = settings ? { [SETTINGS]: settings } : {};
   const listeners = {};
   const on = (name) => ({ addListener: (listener) => { listeners[name] = listener; } });
-  const tabs = [1, 2].map((id) => ({
+  const tabs = Array.from({ length: tabCount }, (_, i) => i + 1).map((id) => ({
     id, windowId: 1, index: id - 1, active: id === 1, url: `https://${id}.example/`
   }));
-  const calls = { captured: 0, created: [], sent: [] };
+  const calls = { captured: 0, created: [], sent: [], switched: [] };
   const context = vm.createContext({
     console, setTimeout: (fn, ms) => setTimeout(fn, ms / 100), clearTimeout, URL,
     chrome: {
@@ -32,6 +32,7 @@ async function load({ settings, captureTime = 0 } = {}) {
         onActivated: on('activated'), onRemoved: on('removed'), onUpdated: on('updated'),
         query: async ({ active }) => tabs.filter((tab) => !active || tab.active),
         get: async (id) => tabs.find((tab) => tab.id === id),
+        update: async (id) => { calls.switched.push(id); extension.activate(id); },
         create: async (options) => { calls.created.push({ ...options }); },
         sendMessage: async (...args) => { calls.sent.push(args); },
         captureVisibleTab: async () => {
@@ -49,7 +50,7 @@ async function load({ settings, captureTime = 0 } = {}) {
   });
   vm.runInContext(`${source}\nshrinkScreenshot = async () => 'data:small';`, context);
   const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
-  return {
+  const extension = {
     store, calls, listeners, wait,
     activate(id) {
       tabs.forEach((tab) => { tab.active = tab.id === id; });
@@ -58,6 +59,7 @@ async function load({ settings, captureTime = 0 } = {}) {
     saved: () => Object.keys(store[CACHE] || {}),
     message: (request) => new Promise((resolve) => listeners.message(request, { tab: tabs[0] }, resolve))
   };
+  return extension;
 }
 
 test('captures a preview of visited tabs', async () => {
@@ -107,4 +109,31 @@ test('Escape inside a preview closes it in the main page only', async () => {
   const extension = await load();
   await extension.message({ action: 'peekFrameEscape' });
   assert.deepEqual(structuredClone(extension.calls.sent), [[1, { action: 'closePeek' }, { frameId: 0 }]]);
+});
+
+test('the last-tab shortcut goes back and forth between two tabs', async () => {
+  const extension = await load({ tabCount: 3 });
+  extension.activate(3);
+  await extension.wait();
+  for (let i = 0; i < 3; i++) {
+    extension.listeners.command('last-tab');
+    await extension.wait();
+  }
+  assert.deepEqual(extension.calls.switched, [1, 3, 1]);
+});
+
+test('two fast last-tab presses end up where they started', async () => {
+  const extension = await load({ tabCount: 3 });
+  extension.activate(3);
+  extension.listeners.command('last-tab');
+  extension.listeners.command('last-tab');
+  await extension.wait();
+  assert.deepEqual(extension.calls.switched, [1, 3]);
+});
+
+test('the last-tab shortcut does nothing with a single tab', async () => {
+  const extension = await load({ tabCount: 1 });
+  extension.listeners.command('last-tab');
+  await extension.wait();
+  assert.deepEqual(extension.calls.switched, []);
 });

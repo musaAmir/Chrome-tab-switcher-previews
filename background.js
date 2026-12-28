@@ -411,8 +411,20 @@ chrome.commands.onCommand.addListener((command) => {
     toggleTabSwitcher('forward');
   } else if (command === 'tab-switcher-backward') {
     toggleTabSwitcher('backward');
+  } else if (command === 'last-tab') {
+    switchToLastTab();
   }
 });
+
+// Jump straight to the previous tab without opening the switcher, so it works on every page.
+// Queued so that fast repeated presses each see the result of the one before.
+function switchToLastTab() {
+  return queueMRUUpdate(async () => {
+    const tabs = await chrome.tabs.query({ currentWindow: true });
+    const target = sortTabsByMRU(tabs).find((tab) => !tab.active);
+    if (target) await chrome.tabs.update(target.id, { active: true });
+  });
+}
 
 // Sort tabs by MRU order
 function sortTabsByMRU(tabs) {

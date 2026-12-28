@@ -6,6 +6,7 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 
 - **MRU Tab Switching** — Orders your window's tabs by most recently used so your active workflow is always one keystroke away.
 - **Live Page Previews** — Captures local screenshot thumbnails automatically as you browse (with theme-aware placeholders for unvisited tabs).
+- **Last-Tab Shortcut (`Alt+Q`)** — Jump straight back and forth between your two most recent tabs, on any page, without opening the switcher.
 - **Instant Tab Search (`/` or `F`)** — Press `/` or `F` (or switch to Tap & Stay Open mode) to filter every open tab in your window by title or site.
 - **Quick Tab Actions** — Press `Backspace` / `W` or middle-click to close tabs, press `M` or click the audio badge to mute/unmute, and press `1`–`9` to jump straight to any card.
 - **Two Switching Modes** — Classic **Hold & Release** (fast Alt-Tab style) or **Tap & Stay Open** for interactive browsing and filtering.
@@ -16,6 +17,7 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 ## Keyboard Controls
 
 - **Switch forward / backward:** `Ctrl+2` / `Ctrl+3` on a Mac, `Alt+X` / `Alt+Z` on Windows and Linux (customizable at `chrome://extensions/shortcuts`)
+- **Jump between your two most recent tabs:** `Alt+Q` (`Option+Q` on a Mac)
 - **Inside the switcher:**
   - `←` / `→` / `Tab`: Move selection
   - `Enter` (or release modifier in Hold mode): Switch to selected tab

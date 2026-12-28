@@ -46,6 +46,13 @@
         "mac": "MacCtrl+3"
       },
       "description": "Show tab switcher and go backward"
+    },
+    "last-tab": {
+      "suggested_key": {
+        "default": "Alt+Q",
+        "mac": "Alt+Q"
+      },
+      "description": "Jump between your two most recent tabs"
     }
   },
   "icons": {

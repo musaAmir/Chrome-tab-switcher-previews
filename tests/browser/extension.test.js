@@ -77,10 +77,19 @@ async function holdOpen() {
 }
 const release = () => xdotool('keyup', 'alt');
 
-test('Chrome gives both shortcuts their keys', async () => {
+test('Chrome gives all shortcuts their keys', async () => {
   const commands = await worker.evaluate(() => chrome.commands.getAll());
   assert.equal(commands.find((c) => c.name === 'tab-switcher-forward').shortcut, 'Alt+X');
   assert.equal(commands.find((c) => c.name === 'tab-switcher-backward').shortcut, 'Alt+Z');
+  assert.equal(commands.find((c) => c.name === 'last-tab').shortcut, 'Alt+Q');
+});
+
+test('Alt+Q jumps back and forth between the last two tabs', async () => {
+  xdotool('key', 'alt+q');
+  await frontIs('Gamma');
+  await sleep(300);
+  xdotool('key', 'alt+q');
+  await frontIs('Delta');
 });
 
 test('a quick tap goes to the previous tab', async () => {

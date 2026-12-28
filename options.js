@@ -126,10 +126,13 @@ async function loadAssignedShortcuts() {
       const commands = await chrome.commands.getAll();
       const forward = commands.find((c) => c.name === 'tab-switcher-forward');
       const backward = commands.find((c) => c.name === 'tab-switcher-backward');
+      const lastTab = commands.find((c) => c.name === 'last-tab');
       const forwardEl = document.getElementById('shortcutForward');
       const backwardEl = document.getElementById('shortcutBackward');
+      const lastTabEl = document.getElementById('shortcutLastTab');
       if (forwardEl) forwardEl.textContent = forward?.shortcut || 'Not set';
       if (backwardEl) backwardEl.textContent = backward?.shortcut || 'Not set';
+      if (lastTabEl) lastTabEl.textContent = lastTab?.shortcut || 'Not set';
     }
   } catch (error) {
     // Keep fallback labels if commands API is unavailable
