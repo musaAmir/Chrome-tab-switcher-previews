@@ -6,9 +6,23 @@ Fast MRU tab switcher with live page previews, instant tab search, quick close, 
 
 ## Description
 
-Tab Switcher Previews brings a fast, polished, keyboard-first tab switcher to Chrome — inspired by Arc and macOS Cmd+Tab.
+Tab Switcher Previews brings a fast, polished, keyboard-first tab switcher to Chrome on Windows, Mac and Linux — inspired by Arc, Alt+Tab on Windows and Cmd+Tab on the Mac.
 
 Cycle through your most recently used tabs with real screenshot previews, filter every open tab in an instant, close or mute tabs without leaving the switcher, and preview links in a floating Peek panel.
+
+SHORTCUTS ON WINDOWS AND LINUX:
+• Alt+X — next tab
+• Alt+Z — previous tab
+• Alt+Q — back to your last tab
+• Alt+click a link — preview it
+
+SHORTCUTS ON A MAC:
+• Ctrl+2 — next tab
+• Ctrl+3 — previous tab
+• Option+Q — back to your last tab
+• Option+click a link — preview it
+
+Hold the shortcut's Alt or Ctrl key, step to the tab you want, then let go. Change the tab shortcuts anytime at chrome://extensions/shortcuts, and the Link Peek key in the extension's settings.
 
 WHAT'S NEW IN 3.2:
 • New look — a cleaner switcher with bigger previews, and a Link Peek panel to match
@@ -41,10 +55,9 @@ KEY FEATURES:
 • Dark, Light, and System themes with 8 colors for the selected tab and three preview sizes
 • Floating Link Peek with automatic popup fallback for sites that block embedding
 
-KEYBOARD CONTROLS:
-• Default shortcuts: Ctrl+2 (forward) and Ctrl+3 (backward) on a Mac, Alt+X and Alt+Z on Windows and Linux — customize anytime at chrome://extensions/shortcuts
-• Jump back to your last tab: Alt+Q (Option+Q on a Mac)
-• Inside the switcher: Arrows / Tab to move · / to search · 1–9 to jump · Backspace / W to close · M to mute · Enter to switch · Esc to cancel
+INSIDE THE SWITCHER:
+• Arrows / Tab to move · / to search · 1–9 to jump · Backspace / W to close · M to mute · Enter to switch · Esc to cancel
+• On Windows, click outside the switcher to cancel while you hold Alt, because Windows uses Alt+Esc itself
 
 PRIVACY FIRST:
 • 100% local — no remote servers, no analytics, no ads, no tracking

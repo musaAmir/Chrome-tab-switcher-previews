@@ -1,6 +1,6 @@
 # Tab Switcher Previews
 
-A fast, keyboard-first tab switcher for Chrome with live page previews, instant tab search, quick tab actions, and floating Link Peek.
+A fast, keyboard-first tab switcher for Chrome on Windows, Mac and Linux, with live page previews, instant tab search, quick tab actions, and floating Link Peek.
 
 ## Features
 
