@@ -30,7 +30,7 @@ const SETTINGS_KEY = 'tabSwitcherSettings';
 const LEGACY_SETTINGS_KEY = 'arcTabSwitcherSettings';
 const DEFAULT_SETTINGS = {
   theme: 'dark',
-  accentColor: 'blue',
+  highlightColor: 'gray',
   previewSize: 100,
   maxTabs: 'auto',
   showPreviews: true,
@@ -43,13 +43,14 @@ const DEFAULT_SETTINGS = {
 let currentSettings = { ...DEFAULT_SETTINGS };
 
 const accentColors = {
-  blue: { primary: '#3b82f6', hover: 'rgba(59, 130, 246, 0.22)' },
-  purple: { primary: '#8b5cf6', hover: 'rgba(139, 92, 246, 0.22)' },
-  pink: { primary: '#ec4899', hover: 'rgba(236, 72, 153, 0.22)' },
-  red: { primary: '#ef4444', hover: 'rgba(239, 68, 68, 0.22)' },
-  orange: { primary: '#f97316', hover: 'rgba(249, 115, 22, 0.22)' },
-  green: { primary: '#22c55e', hover: 'rgba(34, 197, 94, 0.22)' },
-  teal: { primary: '#14b8a6', hover: 'rgba(20, 184, 166, 0.22)' }
+  gray: { primary: '#3b82f6' }, // Neutral selection in the switcher; Link Peek still needs a button color
+  blue: { primary: '#3b82f6' },
+  purple: { primary: '#8b5cf6' },
+  pink: { primary: '#ec4899' },
+  red: { primary: '#ef4444' },
+  orange: { primary: '#f97316' },
+  green: { primary: '#22c55e' },
+  teal: { primary: '#14b8a6' }
 };
 
 function sendMsg(payload) {
@@ -65,6 +66,10 @@ async function loadSettings() {
     const result = await chrome.storage.local.get([SETTINGS_KEY, LEGACY_SETTINGS_KEY]);
     const saved = result[SETTINGS_KEY] || result[LEGACY_SETTINGS_KEY];
     currentSettings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+    // Blue used to be the default, so a saved "blue" doesn't mean the user picked it
+    if (!saved?.highlightColor && saved?.accentColor && saved.accentColor !== 'blue') {
+      currentSettings.highlightColor = saved.accentColor;
+    }
 
     if (!result[SETTINGS_KEY] && result[LEGACY_SETTINGS_KEY]) {
       await chrome.storage.local.set({ [SETTINGS_KEY]: result[LEGACY_SETTINGS_KEY] });
@@ -78,13 +83,12 @@ async function loadSettings() {
 loadSettings();
 window.addEventListener('focus', loadSettings);
 
-function getPreviewDimensions() {
-  const scale = Math.min(150, Math.max(75, parseInt(currentSettings.previewSize, 10) || 100)) / 100;
-  return {
-    cardWidth: Math.round(172 * scale),
-    cardHeight: Math.round(146 * scale),
-    previewHeight: Math.round(98 * scale)
-  };
+const CARD_WIDTH = 232;
+const PANEL_PADDING = 12;
+const PANEL_MARGIN = 32;
+
+function getPreviewScale() {
+  return Math.min(150, Math.max(75, parseInt(currentSettings.previewSize, 10) || 100)) / 100;
 }
 
 function cleanupZombies() {
@@ -108,20 +112,9 @@ window.addEventListener('blur', () => {
   }
 });
 
-function getMaxTabsForWidth() {
-  const windowWidth = window.innerWidth;
-  const { cardWidth } = getPreviewDimensions();
-  const tabGap = 8;
-  const containerPadding = 28;
-  const minMargin = 48;
-
-  const availableWidth = windowWidth - minMargin * 2 - containerPadding;
-  const maxTabs = Math.max(1, Math.floor((availableWidth + tabGap) / (cardWidth + tabGap)));
-
-  if (currentSettings.maxTabs !== 'auto') {
-    return Math.min(parseInt(currentSettings.maxTabs, 10) || maxTabs, maxTabs);
-  }
-  return maxTabs;
+function getCardsThatFit() {
+  const available = window.innerWidth - (PANEL_MARGIN + PANEL_PADDING) * 2;
+  return Math.max(1, Math.floor(available / Math.round(CARD_WIDTH * getPreviewScale())));
 }
 
 function getEffectiveTheme() {
@@ -129,62 +122,6 @@ function getEffectiveTheme() {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   return currentSettings.theme;
-}
-
-function getThemeStyles() {
-  const theme = getEffectiveTheme();
-  const accent = accentColors[currentSettings.accentColor] || accentColors.blue;
-  const { cardWidth, cardHeight, previewHeight } = getPreviewDimensions();
-
-  if (theme === 'light') {
-    return `
-      :host {
-        --bg-primary: rgba(255, 255, 255, 0.95);
-        --bg-surface: rgba(0, 0, 0, 0.04);
-        --bg-hover: rgba(0, 0, 0, 0.06);
-        --bg-selected: ${accent.hover};
-        --text-primary: #18181b;
-        --text-secondary: #52525b;
-        --text-tertiary: #a1a1aa;
-        --border-color: rgba(0, 0, 0, 0.1);
-        --hairline: rgba(0, 0, 0, 0.08);
-        --shadow: 0 24px 64px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.08);
-        --kbd-bg: rgba(0, 0, 0, 0.06);
-        --kbd-text: #3f3f46;
-        --badge-bg: rgba(24, 24, 27, 0.78);
-        --badge-text: #ffffff;
-        --accent-color: ${accent.primary};
-        --accent-hover: ${accent.hover};
-        --tab-card-width: ${cardWidth}px;
-        --tab-card-height: ${cardHeight}px;
-        --tab-preview-height: ${previewHeight}px;
-      }
-    `;
-  }
-
-  return `
-    :host {
-      --bg-primary: rgba(24, 24, 28, 0.94);
-      --bg-surface: rgba(255, 255, 255, 0.05);
-      --bg-hover: rgba(255, 255, 255, 0.09);
-      --bg-selected: ${accent.hover};
-      --text-primary: #f4f4f5;
-      --text-secondary: #a1a1aa;
-      --text-tertiary: #71717a;
-      --border-color: rgba(255, 255, 255, 0.11);
-      --hairline: rgba(255, 255, 255, 0.08);
-      --shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1);
-      --kbd-bg: rgba(255, 255, 255, 0.08);
-      --kbd-text: #d4d4d8;
-      --badge-bg: rgba(18, 18, 22, 0.78);
-      --badge-text: #f4f4f5;
-      --accent-color: ${accent.primary};
-      --accent-hover: ${accent.hover};
-      --tab-card-width: ${cardWidth}px;
-      --tab-card-height: ${cardHeight}px;
-      --tab-preview-height: ${previewHeight}px;
-    }
-  `;
 }
 
 function getDisplayDomain(url) {
@@ -210,32 +147,6 @@ function getFallbackFavicon(title, url) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">` +
       `<rect width="16" height="16" rx="4" fill="${bg}"/>` +
       `<text x="8" y="11.5" font-family="system-ui,-apple-system,sans-serif" font-size="9.5" font-weight="600" fill="${fg}" text-anchor="middle">${letter}</text>` +
-      `</svg>`
-  )}`;
-}
-
-function getFallbackPreview(url, isDark) {
-  let domain = getDisplayDomain(url);
-  if (domain.length > 24) domain = domain.slice(0, 21) + '...';
-  const escapedDomain = domain.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const bgStart = isDark ? '#202026' : '#f8fafc';
-  const bgEnd = isDark ? '#16161b' : '#e2e8f0';
-  const bar = isDark ? '#27272f' : '#f1f5f9';
-  const titleColor = isDark ? '#d4d4d8' : '#334155';
-  const subColor = isDark ? '#71717a' : '#94a3b8';
-
-  return `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">` +
-      `<defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">` +
-      `<stop offset="0%" stop-color="${bgStart}"/><stop offset="100%" stop-color="${bgEnd}"/>` +
-      `</linearGradient></defs>` +
-      `<rect width="200" height="120" fill="url(#bg)"/>` +
-      `<rect width="200" height="24" fill="${bar}"/>` +
-      `<circle cx="12" cy="12" r="3.5" fill="#ef4444" opacity="0.75"/>` +
-      `<circle cx="24" cy="12" r="3.5" fill="#eab308" opacity="0.75"/>` +
-      `<circle cx="36" cy="12" r="3.5" fill="#22c55e" opacity="0.75"/>` +
-      `<text x="100" y="68" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" fill="${titleColor}" text-anchor="middle" font-weight="500">${escapedDomain}</text>` +
-      `<text x="100" y="86" font-family="system-ui,-apple-system,sans-serif" font-size="9.5" fill="${subColor}" text-anchor="middle">Preview captures on visit</text>` +
       `</svg>`
   )}`;
 }
@@ -266,46 +177,35 @@ function armSafetyTimeout() {
 }
 
 function computeVisibleTabs() {
-  const maxTabs = getMaxTabsForWidth();
-  if (!searchQuery.trim()) {
-    return allWindowTabs.slice(0, maxTabs);
-  }
+  // "Auto" lists every tab: the strip scrolls when they don't all fit
+  const limit = parseInt(currentSettings.maxTabs, 10) || Infinity;
   const needle = searchQuery.trim().toLowerCase();
-  const matches = allWindowTabs.filter((tab) => {
+  if (!needle) return allWindowTabs.slice(0, limit);
+  return allWindowTabs.filter((tab) => {
     const title = (tab.title || '').toLowerCase();
     const url = (tab.url || '').toLowerCase();
     return title.includes(needle) || url.includes(needle);
   });
-  return matches.slice(0, Math.max(maxTabs, 12));
 }
 
-function updateActiveFooter() {
+// The selection is only a color, so tell screen readers about it
+function announceSelection() {
   if (!shadowRoot) return;
-  const titleEl = shadowRoot.getElementById('tab-switcher-active-title');
-  const urlEl = shadowRoot.getElementById('tab-switcher-active-url');
+  const statusEl = shadowRoot.getElementById('tab-switcher-status');
   const countEl = shadowRoot.getElementById('tab-switcher-search-count');
-
   if (countEl) {
     countEl.textContent = searchQuery.trim()
       ? `${visibleTabs.length} of ${allWindowTabs.length}`
       : `${allWindowTabs.length} tabs`;
   }
-
-  const tab = visibleTabs[selectedIndex];
-  if (!tab) {
-    if (titleEl) titleEl.textContent = 'No matching tabs';
-    if (urlEl) urlEl.textContent = '';
-    return;
-  }
-  if (titleEl) titleEl.textContent = tab.title || 'Untitled';
-  if (urlEl) urlEl.textContent = getDisplayDomain(tab.url);
+  if (statusEl) statusEl.textContent = visibleTabs[selectedIndex]?.title || 'No matching tabs';
 }
 
 // Fast selection update: toggles classes only, zero DOM rebuild or image re-decode
 function updateSelection(nextIndex) {
   if (visibleTabs.length === 0) {
     selectedIndex = 0;
-    updateActiveFooter();
+    announceSelection();
     return;
   }
 
@@ -320,7 +220,7 @@ function updateSelection(nextIndex) {
     nextCard.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }
 
-  updateActiveFooter();
+  announceSelection();
 }
 
 function pinAndFocusSearch() {
@@ -374,6 +274,19 @@ async function toggleMuteFromSwitcher(tabId) {
   }
 }
 
+function createFavicon(tab) {
+  const fallback = getFallbackFavicon(tab.title, tab.url);
+  const img = document.createElement('img');
+  img.className = 'tab-switcher-favicon';
+  img.setAttribute('src', tab.favIconUrl || fallback);
+  img.setAttribute('alt', '');
+  img.draggable = false;
+  img.addEventListener('error', () => {
+    if (img.src !== fallback) img.src = fallback;
+  });
+  return img;
+}
+
 function renderGrid() {
   const grid = shadowRoot ? shadowRoot.getElementById('tab-switcher-grid') : null;
   if (!grid) return;
@@ -390,31 +303,29 @@ function renderGrid() {
     empty.className = 'tab-switcher-empty';
     empty.textContent = 'No matching tabs';
     grid.appendChild(empty);
-    updateActiveFooter();
+    announceSelection();
     return;
   }
-
-  const isDark = getEffectiveTheme() === 'dark';
 
   visibleTabs.forEach((tab, index) => {
     const tabCard = document.createElement('div');
     tabCard.className = 'tab-switcher-card';
     if (index === selectedIndex) tabCard.classList.add('selected');
-    if (tab.id === currentTabId) tabCard.classList.add('current');
 
     // Preview box
     const previewDiv = document.createElement('div');
     previewDiv.className = 'tab-switcher-preview';
 
-    const previewImg = document.createElement('img');
-    const previewSrc =
-      tab.screenshot && currentSettings.showPreviews
-        ? tab.screenshot
-        : getFallbackPreview(tab.url, isDark);
-    previewImg.setAttribute('src', previewSrc);
-    previewImg.setAttribute('alt', '');
-    previewImg.draggable = false;
-    previewDiv.appendChild(previewImg);
+    if (tab.screenshot && currentSettings.showPreviews) {
+      const previewImg = document.createElement('img');
+      previewImg.setAttribute('src', tab.screenshot);
+      previewImg.setAttribute('alt', '');
+      previewImg.draggable = false;
+      previewDiv.appendChild(previewImg);
+    } else {
+      previewDiv.classList.add('no-preview');
+      previewDiv.appendChild(createFavicon(tab));
+    }
 
     // Status badges (audio / mute / pinned)
     if (tab.audible || tab.muted || tab.pinned) {
@@ -451,15 +362,7 @@ function renderGrid() {
       previewDiv.appendChild(badges);
     }
 
-    // Quick-jump index badge (1-9)
-    if (index < 9) {
-      const idxBadge = document.createElement('span');
-      idxBadge.className = 'tab-switcher-index';
-      idxBadge.textContent = String(index + 1);
-      previewDiv.appendChild(idxBadge);
-    }
-
-    // Close button on hover/selected
+    // Close button on hover
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'tab-switcher-close';
@@ -480,31 +383,12 @@ function renderGrid() {
     const titleDiv = document.createElement('div');
     titleDiv.className = 'tab-switcher-title';
 
-    const fallbackFavicon = getFallbackFavicon(tab.title, tab.url);
-    const faviconImg = document.createElement('img');
-    faviconImg.className = 'tab-switcher-favicon';
-    faviconImg.setAttribute('src', tab.favIconUrl || fallbackFavicon);
-    faviconImg.setAttribute('alt', '');
-    faviconImg.draggable = false;
-    faviconImg.addEventListener('error', () => {
-      if (faviconImg.src !== fallbackFavicon) {
-        faviconImg.src = fallbackFavicon;
-      }
-    });
-
     const titleSpan = document.createElement('span');
     titleSpan.className = 'tab-switcher-title-text';
     titleSpan.textContent = tab.title || 'Untitled';
 
-    titleDiv.appendChild(faviconImg);
+    titleDiv.appendChild(createFavicon(tab));
     titleDiv.appendChild(titleSpan);
-
-    if (tab.id === currentTabId) {
-      const dot = document.createElement('span');
-      dot.className = 'tab-switcher-current-dot';
-      dot.title = 'Current tab';
-      titleDiv.appendChild(dot);
-    }
 
     infoDiv.appendChild(titleDiv);
     tabCard.appendChild(previewDiv);
@@ -543,7 +427,7 @@ function renderGrid() {
       behavior: 'auto'
     });
   }
-  updateActiveFooter();
+  announceSelection();
 }
 
 async function showSwitcher() {
@@ -571,14 +455,15 @@ async function showSwitcher() {
   // Closed shadow root keeps other tabs' titles & screenshots private from host page scripts
   shadowRoot = host.attachShadow({ mode: 'closed' });
 
-  const themeStyle = document.createElement('style');
-  themeStyle.textContent = getThemeStyles();
-  shadowRoot.appendChild(themeStyle);
-
-  const theme = getEffectiveTheme();
   const overlay = document.createElement('div');
   overlay.id = 'tab-switcher-overlay';
-  overlay.className = `theme-${theme}`;
+  overlay.className = `theme-${getEffectiveTheme()}`;
+  overlay.style.setProperty('--scale', getPreviewScale());
+  overlay.style.setProperty('--columns', Math.min(getCardsThatFit(), allWindowTabs.length));
+  if (currentSettings.highlightColor !== 'gray') {
+    const { primary } = accentColors[currentSettings.highlightColor] || accentColors.gray;
+    overlay.style.setProperty('--selected', `color-mix(in srgb, ${primary} 55%, transparent)`);
+  }
   overlay.style.visibility = 'hidden';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-label', 'Switch tab');
@@ -593,27 +478,15 @@ async function showSwitcher() {
           type="text"
           id="tab-switcher-search-input"
           class="tab-switcher-search-input"
-          placeholder="Filter open tabs by title or site..."
-          aria-label="Filter open tabs by title or site"
+          placeholder="Search tabs"
+          aria-label="Search tabs by title or site"
           autocomplete="off"
           spellcheck="false"
         />
         <span class="tab-switcher-search-count" id="tab-switcher-search-count"></span>
       </div>
       <div class="tab-switcher-grid" id="tab-switcher-grid"></div>
-      <div class="tab-switcher-footer">
-        <div class="tab-switcher-active-meta" aria-live="polite">
-          <span class="tab-switcher-active-title" id="tab-switcher-active-title"></span>
-          <span class="tab-switcher-active-url" id="tab-switcher-active-url"></span>
-        </div>
-        <div class="tab-switcher-hints">
-          <button type="button" class="tab-switcher-hint-btn" id="tab-switcher-search-trigger" title="Filter all open tabs (/ or F)">
-            <kbd class="tab-switcher-kbd">/</kbd> Search
-          </button>
-          <span class="tab-switcher-hint-item"><kbd class="tab-switcher-kbd">⌫</kbd> Close</span>
-          <span class="tab-switcher-hint-item"><kbd class="tab-switcher-kbd">Esc</kbd></span>
-        </div>
-      </div>
+      <div class="tab-switcher-status" id="tab-switcher-status" aria-live="polite"></div>
     </div>
   `;
 
@@ -626,7 +499,7 @@ async function showSwitcher() {
   await new Promise((resolve) => {
     styleLink.onload = resolve;
     styleLink.onerror = resolve;
-    shadowRoot.insertBefore(styleLink, themeStyle);
+    shadowRoot.insertBefore(styleLink, overlay);
     setTimeout(resolve, 60);
   });
 
@@ -636,7 +509,6 @@ async function showSwitcher() {
   overlay.style.visibility = 'visible';
 
   const searchInput = shadowRoot.getElementById('tab-switcher-search-input');
-  const searchTrigger = shadowRoot.getElementById('tab-switcher-search-trigger');
 
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
@@ -647,14 +519,6 @@ async function showSwitcher() {
     if (switcherPinned) {
       focusSearchInput(searchInput);
     }
-  }
-
-  if (searchTrigger) {
-    searchTrigger.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      pinAndFocusSearch();
-    });
   }
 
   overlay.addEventListener('click', (e) => {
@@ -1032,7 +896,7 @@ async function openPeek(url, title) {
   peekShadowRoot = peekHost.attachShadow({ mode: 'closed' });
 
   const theme = getEffectiveTheme();
-  const accent = accentColors[currentSettings.accentColor] || accentColors.blue;
+  const accent = accentColors[currentSettings.highlightColor] || accentColors.blue;
 
   const displayTitle = title.length > 60 ? title.substring(0, 57) + '...' : title;
   let displayUrl = url;

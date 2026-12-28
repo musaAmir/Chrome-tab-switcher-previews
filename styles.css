@@ -1,25 +1,25 @@
-/* Tab Switcher Previews v3.1.1 styles */
+/* Tab Switcher Previews: the switcher panel. The settings page uses these styles too. */
 
-:host {
-  --bg-primary: rgba(24, 24, 28, 0.94);
-  --bg-surface: rgba(255, 255, 255, 0.05);
-  --bg-hover: rgba(255, 255, 255, 0.09);
-  --bg-selected: rgba(59, 130, 246, 0.18);
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
-  --border-color: rgba(255, 255, 255, 0.11);
-  --hairline: rgba(255, 255, 255, 0.08);
-  --shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --kbd-bg: rgba(255, 255, 255, 0.08);
-  --kbd-text: #d4d4d8;
-  --badge-bg: rgba(18, 18, 22, 0.78);
-  --badge-text: #f4f4f5;
-  --accent-color: #3b82f6;
-  --accent-hover: rgba(59, 130, 246, 0.22);
-  --tab-card-width: 172px;
-  --tab-card-height: 146px;
-  --tab-preview-height: 98px;
+.theme-dark {
+  --panel: rgba(38, 38, 41, 0.8);
+  --panel-edge: rgba(255, 255, 255, 0.14);
+  --panel-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+  --text: #f5f5f7;
+  --text-soft: #b0b0b6;
+  --selected: rgba(255, 255, 255, 0.18);
+  --thumb: rgba(255, 255, 255, 0.07);
+  --thumb-edge: rgba(255, 255, 255, 0.12);
+}
+
+.theme-light {
+  --panel: rgba(247, 247, 249, 0.82);
+  --panel-edge: rgba(0, 0, 0, 0.12);
+  --panel-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+  --text: #1d1d1f;
+  --text-soft: #5f5f66;
+  --selected: rgba(0, 0, 0, 0.12);
+  --thumb: rgba(0, 0, 0, 0.05);
+  --thumb-edge: rgba(0, 0, 0, 0.12);
 }
 
 #tab-switcher-overlay,
@@ -31,6 +31,7 @@
   -webkit-text-size-adjust: 100% !important;
 }
 
+/* Covers the page without dimming it, so a click outside the panel can close it */
 #tab-switcher-overlay {
   position: fixed;
   inset: 0;
@@ -38,423 +39,227 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
   pointer-events: auto;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 14px !important;
-  line-height: 1.4 !important;
-  background: rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
   transform: none !important;
-  -webkit-font-smoothing: antialiased;
-}
-
-#tab-switcher-overlay.theme-light {
-  background: rgba(0, 0, 0, 0.14);
 }
 
 .tab-switcher-container {
-  width: auto;
-  max-width: calc(100vw - 80px);
-  background: var(--bg-primary);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
+  --card-width: calc(232px * var(--scale, 1));
+  position: relative;
+  max-width: calc(100vw - 64px);
   padding: 12px;
-  gap: 10px;
-  pointer-events: auto;
+  border-radius: 24px;
+  border: 1px solid var(--panel-edge);
+  background: var(--panel);
+  backdrop-filter: blur(36px) saturate(170%);
+  -webkit-backdrop-filter: blur(36px) saturate(170%);
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Inline search bar (shown on "/" or in Tap & Stay Open mode) */
+/* Search (shown on "/" or when the switcher stays open) */
 .tab-switcher-search-bar {
   display: none;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  gap: 10px;
+  padding: 4px 12px 14px;
 }
 
 .tab-switcher-search-bar.visible {
   display: flex;
 }
 
-.tab-switcher-search-bar:focus-within {
-  border-color: var(--accent-color);
-}
-
 .tab-switcher-search-icon {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
-  color: var(--text-secondary);
+  color: var(--text-soft);
 }
 
 .tab-switcher-search-input {
   flex: 1;
-  min-width: 180px;
-  background: transparent;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   border: none;
   outline: none;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 13px !important;
-  line-height: 1.4 !important;
-  padding: 0;
-  margin: 0;
-  caret-color: var(--accent-color);
+  background: transparent;
+  color: var(--text);
+  caret-color: currentColor;
+  font: inherit;
+  font-size: 15px !important;
 }
 
 .tab-switcher-search-input::placeholder {
-  color: var(--text-tertiary);
+  color: var(--text-soft);
 }
 
 .tab-switcher-search-count {
-  font-size: 11px !important;
-  color: var(--text-secondary);
+  color: var(--text-soft);
+  font-size: 12px !important;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-/* Horizontal preview strip */
+/* One row of cards. Whole cards only: more tabs scroll into view as you move. */
 .tab-switcher-grid {
   display: flex;
-  flex-direction: row;
-  gap: 8px;
+  width: calc(var(--card-width) * var(--columns, 5));
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2px;
   scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.tab-switcher-grid::-webkit-scrollbar {
-  display: none;
 }
 
 .tab-switcher-card {
-  background: transparent;
-  border: none;
-  border-radius: 11px;
-  padding: 8px !important;
   position: relative;
-  flex-shrink: 0;
-  width: var(--tab-card-width) !important;
-  height: var(--tab-card-height) !important;
-  min-width: var(--tab-card-width) !important;
-  max-width: var(--tab-card-width) !important;
-  min-height: var(--tab-card-height) !important;
-  max-height: var(--tab-card-height) !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  justify-content: flex-start !important;
-  gap: 7px !important;
-  pointer-events: auto !important;
-  cursor: pointer !important;
+  flex: none;
+  width: var(--card-width);
+  max-width: 100%;
+  padding: 10px 10px 0;
+  border-radius: 12px;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color 80ms ease;
-}
-
-.tab-switcher-card:hover {
-  background: var(--bg-hover) !important;
 }
 
 .tab-switcher-card.selected {
-  background: var(--accent-hover) !important;
-  box-shadow: inset 0 0 0 2px var(--accent-color) !important;
-}
-
-.tab-switcher-card.selected:hover {
-  background: var(--accent-hover) !important;
+  background: var(--selected);
 }
 
 .tab-switcher-preview {
-  width: 100% !important;
-  height: var(--tab-preview-height) !important;
-  min-height: var(--tab-preview-height) !important;
-  max-height: var(--tab-preview-height) !important;
   position: relative;
-  background: #18181d;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: 7px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--thumb);
 }
 
-.theme-light .tab-switcher-preview {
-  background: #f1f5f9;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+/* On top of the picture, so a white page still has an edge on a light panel */
+.tab-switcher-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--thumb-edge);
+  pointer-events: none;
 }
 
-.tab-switcher-preview img {
+.tab-switcher-preview > img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: top center;
-  display: block;
 }
 
-/* Floating badges over preview */
-.tab-switcher-index {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 5px;
-  background: var(--badge-bg);
-  color: var(--badge-text);
-  font-size: 10px !important;
-  font-weight: 600;
+.tab-switcher-preview.no-preview {
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }
 
-.tab-switcher-card.selected .tab-switcher-index {
-  background: var(--accent-color);
-  color: #ffffff;
-}
-
-.tab-switcher-status-badges {
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  z-index: 2;
-}
-
-.tab-switcher-badge {
-  height: 20px;
-  min-width: 20px;
-  padding: 0 5px;
-  border-radius: 6px;
-  border: none;
-  background: var(--badge-bg);
-  color: var(--badge-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 10px !important;
-  font-weight: 600;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-.tab-switcher-badge-audio {
-  cursor: pointer;
-  color: #ffffff;
-  background: var(--accent-color);
-}
-
-.tab-switcher-badge-audio.muted {
-  background: var(--badge-bg);
-  color: #a1a1aa;
-}
-
-.tab-switcher-badge-audio:hover {
-  filter: brightness(1.12);
-}
-
-/* Card close button */
-.tab-switcher-close {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: var(--badge-bg);
-  color: var(--badge-text);
-  font-size: 13px !important;
-  line-height: 1 !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  z-index: 3;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: opacity 80ms ease, background-color 80ms ease;
-}
-
-.tab-switcher-card:hover .tab-switcher-close,
-.tab-switcher-card.selected .tab-switcher-close {
-  opacity: 0.85;
-}
-
-.tab-switcher-close:hover {
-  opacity: 1 !important;
-  background: #ef4444;
-  color: #ffffff;
-}
-
-/* Card title row */
-.tab-switcher-info {
-  width: 100% !important;
-  padding: 0 2px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0 !important;
-  flex-shrink: 0 !important;
+.tab-switcher-preview.no-preview > .tab-switcher-favicon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
 }
 
 .tab-switcher-title {
-  color: var(--text-primary);
-  font-size: 12px !important;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  line-height: 1.35 !important;
-  margin: 0 !important;
-  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 3px;
+  font-weight: 600;
 }
 
 .tab-switcher-favicon {
-  width: 14px !important;
-  height: 14px !important;
-  border-radius: 3px;
-  flex-shrink: 0 !important;
-  object-fit: contain !important;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: contain;
 }
 
 .tab-switcher-title-text {
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
   flex: 1;
   min-width: 0;
-}
-
-.tab-switcher-current-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent-color);
-  flex-shrink: 0;
-}
-
-/* Footer: active tab details + subtle key hints */
-.tab-switcher-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 6px 2px;
-  border-top: 1px solid var(--hairline);
-  min-height: 26px;
-}
-
-.tab-switcher-active-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-}
-
-.tab-switcher-active-title {
-  color: var(--text-primary);
-  font-size: 12px !important;
-  font-weight: 500;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 65%;
-}
-
-.tab-switcher-active-url {
-  color: var(--text-secondary);
-  font-size: 11px !important;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 1;
-  min-width: 0;
 }
 
-.tab-switcher-hints {
+/* Sound and pin marks, and the close button */
+.tab-switcher-status-badges {
+  position: absolute;
+  z-index: 1;
+  left: 6px;
+  top: 6px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-  color: var(--text-secondary);
-  font-size: 11px !important;
-}
-
-.tab-switcher-hint-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.tab-switcher-hint-btn {
-  background: transparent;
-  border: none;
-  padding: 2px 5px;
-  border-radius: 5px;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 11px !important;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
 }
 
-.tab-switcher-hint-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.tab-switcher-kbd {
+.tab-switcher-badge,
+.tab-switcher-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--kbd-bg);
-  color: var(--kbd-text);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 20, 22, 0.72);
+  color: #ffffff;
+}
+
+.tab-switcher-badge-audio,
+.tab-switcher-close {
+  cursor: pointer;
+}
+
+.tab-switcher-badge-audio:hover,
+.tab-switcher-close:hover {
+  background: #000000;
+}
+
+.tab-switcher-close {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
   font-family: inherit;
-  font-size: 10px !important;
-  font-weight: 500;
+  font-size: 15px !important;
   line-height: 1 !important;
+  opacity: 0;
+}
+
+.tab-switcher-card:hover .tab-switcher-close {
+  opacity: 1;
 }
 
 .tab-switcher-empty {
-  padding: 36px 48px;
+  width: 100%;
+  padding: 56px 24px;
   text-align: center;
-  color: var(--text-secondary);
-  font-size: 13px !important;
+  color: var(--text-soft);
+}
+
+/* Read aloud by screen readers, not shown */
+.tab-switcher-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
