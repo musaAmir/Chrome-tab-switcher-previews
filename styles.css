@@ -1,4 +1,4 @@
-/* Tab Switcher Previews: the switcher panel. The settings page uses these styles too. */
+/* Tab Switcher Previews: the switcher and Link Peek. The settings page uses these styles too. */
 
 .theme-dark {
   --panel: rgba(38, 38, 41, 0.8);
@@ -109,7 +109,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* One row of cards. Whole cards only: more tabs scroll into view as you move. */
+/* One row of cards. When they don't all fit, the row scrolls as you move, the next card peeks
+   in at the edge, and a small count says how many more there are. */
+.tab-switcher-strip {
+  position: relative;
+}
+
 .tab-switcher-grid {
   display: flex;
   width: calc(var(--card-width) * var(--columns, 5));
@@ -117,6 +122,54 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  scroll-padding-inline: calc(var(--card-width) * 0.3);
+}
+
+.tab-switcher-grid.more-left,
+.tab-switcher-grid.more-right {
+  --edge: calc(var(--card-width) * 0.3);
+  mask-image: linear-gradient(
+    to right,
+    var(--fade-left, #000),
+    #000 var(--edge),
+    #000 calc(100% - var(--edge)),
+    var(--fade-right, #000)
+  );
+}
+
+.tab-switcher-grid.more-left {
+  --fade-left: transparent;
+}
+
+.tab-switcher-grid.more-right {
+  --fade-right: transparent;
+}
+
+/* Centered on the pictures */
+.tab-switcher-more {
+  position: absolute;
+  top: calc(10px + (var(--card-width) - 20px) * 0.3125);
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.72);
+  color: #ffffff;
+  font-size: 12px !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.tab-switcher-more[hidden] {
+  display: none;
+}
+
+.tab-switcher-more.left {
+  left: 2px;
+}
+
+.tab-switcher-more.right {
+  right: 2px;
 }
 
 .tab-switcher-card {
@@ -262,4 +315,170 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Link Peek: the page sits inside the same kind of panel as the switcher */
+.peek-backdrop,
+.peek-backdrop * {
+  box-sizing: border-box;
+}
+
+.peek-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.peek-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(var(--peek-blur));
+  -webkit-backdrop-filter: blur(var(--peek-blur));
+  pointer-events: none;
+}
+
+.peek-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--peek-size) * 1vw);
+  max-width: 1600px;
+  height: calc(var(--peek-size) * 1vh);
+  max-height: 1000px;
+  padding: 0 8px 8px;
+  border-radius: 22px;
+  border: 1px solid var(--panel-edge);
+  background: var(--panel);
+  backdrop-filter: blur(36px) saturate(170%);
+  -webkit-backdrop-filter: blur(36px) saturate(170%);
+  box-shadow: var(--panel-shadow);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.peek-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 46px;
+  padding: 0 2px 0 10px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.peek-title,
+.peek-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peek-title {
+  flex: 0 1 auto;
+  font-weight: 600;
+}
+
+.peek-url {
+  flex: 1 2 0;
+  min-width: 0;
+  margin: 0 12px 0 6px;
+  color: var(--text-soft);
+}
+
+.peek-btn {
+  flex-shrink: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 11px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.peek-btn:hover {
+  background: var(--selected);
+}
+
+.peek-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.peek-btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+}
+
+.peek-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.peek-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.peek-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 2px;
+  border-radius: 1px;
+  background: #8e8e93;
+  animation: peek-loading 1.2s ease-in-out infinite;
+}
+
+.peek-loading.loaded {
+  display: none;
+}
+
+@keyframes peek-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}
+
+.peek-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  background: var(--panel);
+  font-size: 15px;
+}
+
+.peek-error .peek-btn {
+  background: var(--selected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek-loading {
+    width: 100%;
+    animation: none;
+  }
 }

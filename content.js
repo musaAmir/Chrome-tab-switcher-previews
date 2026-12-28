@@ -42,8 +42,8 @@ const DEFAULT_SETTINGS = {
 };
 let currentSettings = { ...DEFAULT_SETTINGS };
 
+// Gray, the default, has no entry: the theme's neutral selection is used
 const accentColors = {
-  gray: { primary: '#3b82f6' }, // Neutral selection in the switcher; Link Peek still needs a button color
   blue: { primary: '#3b82f6' },
   purple: { primary: '#8b5cf6' },
   pink: { primary: '#ec4899' },
@@ -86,6 +86,7 @@ window.addEventListener('focus', loadSettings);
 const CARD_WIDTH = 232;
 const PANEL_PADDING = 12;
 const PANEL_MARGIN = 32;
+const PANEL_BORDER = 1;
 
 function getPreviewScale() {
   return Math.min(150, Math.max(75, parseInt(currentSettings.previewSize, 10) || 100)) / 100;
@@ -112,9 +113,27 @@ window.addEventListener('blur', () => {
   }
 });
 
-function getCardsThatFit() {
-  const available = window.innerWidth - (PANEL_MARGIN + PANEL_PADDING) * 2;
-  return Math.max(1, Math.floor(available / Math.round(CARD_WIDTH * getPreviewScale())));
+// How many cards wide the strip is. When they don't all fit, part of the next one shows.
+function getColumns(count) {
+  const available = window.innerWidth - (PANEL_MARGIN + PANEL_PADDING + PANEL_BORDER) * 2;
+  const fits = available / (CARD_WIDTH * getPreviewScale());
+  if (count <= fits) return count;
+  return fits < 1.6 ? fits : Math.floor(fits - 0.6) + 0.6;
+}
+
+// Fade the edges that have more tabs behind them and say how many
+function updateMoreTabs() {
+  const grid = shadowRoot?.getElementById('tab-switcher-grid');
+  if (!grid) return;
+  const cardWidth = cardElements[0]?.offsetWidth;
+  const hiddenRight = grid.scrollWidth - grid.clientWidth - grid.scrollLeft;
+  for (const [side, hidden] of [['left', grid.scrollLeft], ['right', hiddenRight]]) {
+    const count = cardWidth && hidden > 2 ? Math.ceil((hidden - 2) / cardWidth) : 0;
+    const label = shadowRoot.getElementById(`tab-switcher-more-${side}`);
+    grid.classList.toggle(`more-${side}`, count > 0);
+    label.hidden = count === 0;
+    label.textContent = `+${count}`;
+  }
 }
 
 function getEffectiveTheme() {
@@ -202,7 +221,7 @@ function announceSelection() {
 }
 
 // Fast selection update: toggles classes only, zero DOM rebuild or image re-decode
-function updateSelection(nextIndex) {
+function updateSelection(nextIndex, { scroll = true } = {}) {
   if (visibleTabs.length === 0) {
     selectedIndex = 0;
     announceSelection();
@@ -217,7 +236,7 @@ function updateSelection(nextIndex) {
   const nextCard = cardElements[selectedIndex];
   if (nextCard) {
     nextCard.classList.add('selected');
-    nextCard.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    if (scroll) nextCard.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }
 
   announceSelection();
@@ -397,7 +416,8 @@ function renderGrid() {
     // Only real pointer movement selects a card (prevents resting-cursor hijacks)
     tabCard.addEventListener('mousemove', (e) => {
       if ((!e.movementX && !e.movementY) || selectedIndex === index) return;
-      updateSelection(index);
+      // Scrolling would slide the next card under the pointer, which would select that one too
+      updateSelection(index, { scroll: false });
     });
 
     // Middle-click closes the tab directly
@@ -427,6 +447,7 @@ function renderGrid() {
       behavior: 'auto'
     });
   }
+  updateMoreTabs();
   announceSelection();
 }
 
@@ -459,10 +480,10 @@ async function showSwitcher() {
   overlay.id = 'tab-switcher-overlay';
   overlay.className = `theme-${getEffectiveTheme()}`;
   overlay.style.setProperty('--scale', getPreviewScale());
-  overlay.style.setProperty('--columns', Math.min(getCardsThatFit(), allWindowTabs.length));
-  if (currentSettings.highlightColor !== 'gray') {
-    const { primary } = accentColors[currentSettings.highlightColor] || accentColors.gray;
-    overlay.style.setProperty('--selected', `color-mix(in srgb, ${primary} 55%, transparent)`);
+  overlay.style.setProperty('--columns', getColumns(computeVisibleTabs().length));
+  const accent = accentColors[currentSettings.highlightColor];
+  if (accent) {
+    overlay.style.setProperty('--selected', `color-mix(in srgb, ${accent.primary} 55%, transparent)`);
   }
   overlay.style.visibility = 'hidden';
   overlay.setAttribute('role', 'dialog');
@@ -485,7 +506,11 @@ async function showSwitcher() {
         />
         <span class="tab-switcher-search-count" id="tab-switcher-search-count"></span>
       </div>
-      <div class="tab-switcher-grid" id="tab-switcher-grid"></div>
+      <div class="tab-switcher-strip">
+        <div class="tab-switcher-grid" id="tab-switcher-grid"></div>
+        <span class="tab-switcher-more left" id="tab-switcher-more-left" aria-hidden="true" hidden></span>
+        <span class="tab-switcher-more right" id="tab-switcher-more-right" aria-hidden="true" hidden></span>
+      </div>
       <div class="tab-switcher-status" id="tab-switcher-status" aria-live="polite"></div>
     </div>
   `;
@@ -505,6 +530,8 @@ async function showSwitcher() {
 
   if (!switcherVisible || !shadowRoot) return;
 
+  shadowRoot.getElementById('tab-switcher-grid').addEventListener('scroll', updateMoreTabs);
+  styleLink.addEventListener('load', updateMoreTabs);
   renderGrid();
   overlay.style.visibility = 'visible';
 
@@ -829,9 +856,9 @@ if (document.head) {
       cursor: zoom-in !important;
     }
     .tab-switcher-peek-active a[href]:hover {
-      outline: 2px dashed rgba(59, 130, 246, 0.5) !important;
-      outline-offset: 2px !important;
-      border-radius: 3px !important;
+      outline: 2px solid color-mix(in srgb, currentColor 45%, transparent) !important;
+      outline-offset: 3px !important;
+      border-radius: 4px !important;
     }
   `;
   document.head.appendChild(peekGlobalStyle);
@@ -895,9 +922,6 @@ async function openPeek(url, title) {
 
   peekShadowRoot = peekHost.attachShadow({ mode: 'closed' });
 
-  const theme = getEffectiveTheme();
-  const accent = accentColors[currentSettings.highlightColor] || accentColors.blue;
-
   const displayTitle = title.length > 60 ? title.substring(0, 57) + '...' : title;
   let displayUrl = url;
   try {
@@ -906,195 +930,35 @@ async function openPeek(url, title) {
     if (displayUrl.length > 60) displayUrl = displayUrl.substring(0, 57) + '...';
   } catch (e) {}
 
-  const isDark = theme === 'dark';
-  const sizePercent = currentSettings.peekSize || 75;
-  const sizeVW = sizePercent + 'vw';
-  const sizeVH = sizePercent + 'vh';
-  const blurPx = currentSettings.peekBlur ?? 4;
-  const bgOpacity = isDark ? 0.3 + blurPx / 40 : 0.15 + blurPx / 50;
-
-  const style = document.createElement('style');
-  style.textContent = `
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    .peek-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, ${bgOpacity.toFixed(2)});
-      backdrop-filter: blur(${blurPx}px);
-      -webkit-backdrop-filter: blur(${blurPx}px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      animation: peekFadeIn 0.14s ease-out;
-    }
-    @keyframes peekFadeIn { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes peekSlideUp {
-      from { opacity: 0; transform: translateY(16px) scale(0.97); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .peek-panel {
-      width: ${sizeVW};
-      max-width: ${sizePercent >= 96 ? '100%' : '1600px'};
-      height: ${sizeVH};
-      max-height: ${sizePercent >= 96 ? '100%' : '1000px'};
-      background: ${isDark ? '#1e1e23' : '#ffffff'};
-      border-radius: 14px;
-      box-shadow: ${
-        isDark
-          ? '0 25px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)'
-          : '0 25px 60px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.06)'
-      };
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      animation: peekSlideUp 0.18s ease-out;
-    }
-    .peek-titlebar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      background: ${isDark ? '#16161a' : '#f5f5f7'};
-      border-bottom: 1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'};
-      flex-shrink: 0;
-      user-select: none;
-    }
-    .peek-titlebar-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .peek-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: ${isDark ? '#e4e4e7' : '#18181b'};
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .peek-url {
-      font-size: 11px;
-      color: ${isDark ? '#71717a' : '#71717a'};
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .peek-btn {
-      background: ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'};
-      border: 1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'};
-      color: ${isDark ? '#d4d4d8' : '#3f3f46'};
-      border-radius: 8px;
-      padding: 6px 11px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      font-family: inherit;
-      transition: background 0.1s, color 0.1s;
-    }
-    .peek-btn:hover {
-      background: ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'};
-      color: ${isDark ? '#ffffff' : '#18181b'};
-    }
-    .peek-btn-open {
-      background: ${accent.primary};
-      border-color: ${accent.primary};
-      color: #ffffff;
-    }
-    .peek-btn-open:hover {
-      background: ${accent.primary};
-      filter: brightness(1.12);
-      color: #ffffff;
-    }
-    .peek-btn-close {
-      width: 30px;
-      height: 30px;
-      padding: 0;
-      justify-content: center;
-      font-size: 16px;
-      line-height: 1;
-    }
-    .peek-content {
-      flex: 1;
-      position: relative;
-      overflow: hidden;
-    }
-    .peek-iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: ${isDark ? '#1e1e23' : '#ffffff'};
-    }
-    .peek-loading {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'};
-      overflow: hidden;
-    }
-    .peek-loading-bar {
-      height: 100%;
-      width: 30%;
-      background: ${accent.primary};
-      border-radius: 3px;
-      animation: peekLoading 1.2s ease-in-out infinite;
-    }
-    @keyframes peekLoading {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(400%); }
-    }
-    .peek-loading.loaded { opacity: 0; transition: opacity 0.3s; }
-    .peek-error {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      gap: 12px;
-      color: ${isDark ? '#a1a1aa' : '#52525b'};
-      font-size: 14px;
-      padding: 40px;
-      text-align: center;
-    }
-  `;
-
-  peekShadowRoot.appendChild(style);
-
   const backdrop = document.createElement('div');
-  backdrop.className = 'peek-backdrop';
+  backdrop.className = `peek-backdrop theme-${getEffectiveTheme()}`;
+  backdrop.style.setProperty('--peek-size', currentSettings.peekSize || 75);
+  backdrop.style.setProperty('--peek-blur', `${currentSettings.peekBlur ?? 4}px`);
+  backdrop.style.visibility = 'hidden';
   backdrop.innerHTML = `
-    <div class="peek-panel">
-      <div class="peek-titlebar">
-        <div class="peek-titlebar-info">
-          <div class="peek-title">${escapeHTML(displayTitle)}</div>
-          <div class="peek-url">${escapeHTML(displayUrl)}</div>
-        </div>
-        <button type="button" class="peek-btn" id="peek-copy-link">Copy Link</button>
-        <button type="button" class="peek-btn peek-btn-open" id="peek-open-tab">
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M5 1H2.5A1.5 1.5 0 001 2.5v7A1.5 1.5 0 002.5 11h7A1.5 1.5 0 0011 9.5V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M7 1h4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M11 1L5.5 6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          Open in Tab
+    <div class="peek-shade"></div>
+    <div class="peek-panel" role="dialog" aria-label="Link preview">
+      <div class="peek-bar">
+        <span class="peek-title">${escapeHTML(displayTitle)}</span>
+        <span class="peek-url">${escapeHTML(displayUrl)}</span>
+        <button type="button" class="peek-btn" id="peek-copy-link">Copy link</button>
+        <button type="button" class="peek-btn" id="peek-open-tab">Open in tab</button>
+        <button type="button" class="peek-btn peek-btn-close" id="peek-close" title="Close (Esc)" aria-label="Close preview">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>
         </button>
-        <button type="button" class="peek-btn peek-btn-close" id="peek-close" aria-label="Close peek">\u00d7</button>
       </div>
       <div class="peek-content">
-        <div class="peek-loading" id="peek-loading">
-          <div class="peek-loading-bar"></div>
-        </div>
         <iframe class="peek-iframe" id="peek-iframe" name="${PEEK_FRAME_NAME}" loading="eager"></iframe>
+        <div class="peek-loading" id="peek-loading"></div>
       </div>
     </div>
   `;
 
+  const styleLink = document.createElement('link');
+  styleLink.rel = 'stylesheet';
+  styleLink.href = chrome.runtime.getURL('styles.css');
+  styleLink.onload = styleLink.onerror = () => { backdrop.style.visibility = 'visible'; };
+  peekShadowRoot.appendChild(styleLink);
   peekShadowRoot.appendChild(backdrop);
 
   const iframe = peekShadowRoot.getElementById('peek-iframe');
@@ -1186,12 +1050,12 @@ async function openPeek(url, title) {
     } catch (e) {}
     try {
       await navigator.clipboard.writeText(currentPeekUrl);
-      copyBtn.textContent = 'Copied!';
+      copyBtn.textContent = 'Copied';
       setTimeout(() => {
-        if (copyBtn.isConnected) copyBtn.textContent = 'Copy Link';
+        if (copyBtn.isConnected) copyBtn.textContent = 'Copy link';
       }, 1500);
     } catch (e) {
-      copyBtn.textContent = 'Copy failed';
+      copyBtn.textContent = 'Could not copy';
     }
   });
 
@@ -1212,11 +1076,11 @@ function showPeekError(url, preferPopup = false) {
   const content = peekShadowRoot.querySelector('.peek-content');
   if (!content) return;
 
-  const primaryButtonLabel = preferPopup ? 'Open in Popup' : 'Open in New Tab';
+  const primaryButtonLabel = preferPopup ? 'Open in a window' : 'Open in tab';
   content.innerHTML = `
     <div class="peek-error">
-      <div>This site blocks inline embedding.</div>
-      <button type="button" class="peek-btn peek-btn-open" id="peek-error-open">${primaryButtonLabel}</button>
+      <div>This site can’t be shown here.</div>
+      <button type="button" class="peek-btn" id="peek-error-open">${primaryButtonLabel}</button>
     </div>
   `;
 

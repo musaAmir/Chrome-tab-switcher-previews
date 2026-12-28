@@ -206,3 +206,22 @@ test('the old default blue becomes gray, a color the user picked stays', async (
   const picked = await openHolding({ settings: { accentColor: 'purple' } });
   assert.match(picked.root.getElementById('tab-switcher-overlay').style.getPropertyValue('--selected'), /#8b5cf6/);
 });
+
+test('a count shows how many tabs are off screen on each side', async () => {
+  const page = await load();
+  const { prototype } = page.window.HTMLElement;
+  // jsdom has no layout: four 100px cards in a 160px wide strip, scrolled by 130px
+  Object.defineProperty(prototype, 'offsetWidth', { get: () => 100 });
+  Object.defineProperty(page.window.Element.prototype, 'clientWidth', { get: () => 160 });
+  Object.defineProperty(page.window.Element.prototype, 'scrollWidth', { get: () => 400 });
+  page.fire('keydown', 'Control', held);
+  await page.toggle();
+  const more = (side) => page.root.getElementById(`tab-switcher-more-${side}`);
+  assert.equal(more('left').hidden, true);
+  assert.equal(more('right').textContent, '+3');
+  const grid = page.root.getElementById('tab-switcher-grid');
+  grid.scrollLeft = 130;
+  grid.dispatchEvent(new page.window.Event('scroll'));
+  assert.equal(more('left').textContent, '+2');
+  assert.equal(more('right').textContent, '+2');
+});
