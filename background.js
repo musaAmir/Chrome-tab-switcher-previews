@@ -59,6 +59,16 @@ function isRestrictedUrl(url = '') {
   );
 }
 
+function isSameSite(a, b) {
+  if (a === b) return true;
+  try {
+    const { origin } = new URL(a);
+    return origin !== 'null' && origin === new URL(b).origin;
+  } catch (error) {
+    return false;
+  }
+}
+
 function isSafeHttpUrl(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url);
 }
@@ -66,7 +76,7 @@ function isSafeHttpUrl(url) {
 // Persisted screenshot cache using local storage (survives browser restarts)
 const SCREENSHOT_CACHE_KEY = 'tabScreenshotCacheV2';
 const MAX_SCREENSHOT_CACHE_ITEMS = 25;
-const SCREENSHOT_WIDTH = 480; // Largest card shows ~240 CSS px; stays crisp at 2x
+const SCREENSHOT_WIDTH = 640; // Largest card shows ~320 CSS px; stays crisp at 2x
 let tabScreenshotCache = new Map(); // Map<tabId, { dataUrl, timestamp, url }>
 const cacheInitPromise = loadScreenshotCache();
 
@@ -178,11 +188,7 @@ function getScreenshot(tabId, url = null, incognito = false) {
 
   // First try by tab ID, ensuring it still matches the tab's current URL
   const entry = tabScreenshotCache.get(tabId);
-  if (entry && entry.dataUrl) {
-    if (!entry.url || !url || entry.url === url) {
-      return entry.dataUrl;
-    }
-  }
+  if (entry?.dataUrl && (!entry.url || !url || entry.url === url)) return entry.dataUrl;
 
   // Fall back to URL match (useful after browser restart when tab IDs change)
   if (url) {
@@ -192,6 +198,9 @@ function getScreenshot(tabId, url = null, incognito = false) {
       }
     }
   }
+
+  // Web apps change their address all the time. An older picture of the same site beats none.
+  if (entry?.dataUrl && isSameSite(entry.url, url)) return entry.dataUrl;
 
   return null;
 }
@@ -217,53 +226,57 @@ function isSwitcherBlockingCapture() {
   return true;
 }
 
-// Centralized screenshot capture system to prevent race conditions
-let captureInProgress = false;
-let pendingCaptureTimeout = null;
+// Screenshots are taken one at a time and spaced out: Chrome allows two captures a second
+const CAPTURE_SPACING_MS = 550;
+const CAPTURE_TRIES = 3;
+let captureQueue = Promise.resolve();
+let lastCaptureAt = 0;
+const pendingCaptures = new Map(); // One timer per window, so a busy window can't cancel another's
 
+// Resolves to true once the preview is saved
 async function captureScreenshot(tabId, windowId) {
-  if (isSwitcherBlockingCapture()) return;
-  if (captureInProgress) {
-    // Another tab is being captured. Try again instead of leaving this one without a preview.
-    if (!pendingCaptureTimeout) scheduleCaptureScreenshot(tabId, windowId, 500);
-    return;
-  }
-  captureInProgress = true;
-  try {
-    if (!(await arePreviewsEnabled())) return;
+  if (isSwitcherBlockingCapture() || !(await arePreviewsEnabled())) return false;
 
-    const [currentActiveTab] = await chrome.tabs.query({ active: true, windowId });
-    if (!currentActiveTab || currentActiveTab.id !== tabId) return;
+  const wait = lastCaptureAt + CAPTURE_SPACING_MS - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 
-    const tab = await chrome.tabs.get(tabId);
-    // Screenshots go to disk, which incognito pages must not
-    if (!tab || tab.incognito || isRestrictedUrl(tab.url)) return;
+  const [tab] = await chrome.tabs.query({ active: true, windowId });
+  // Screenshots go to disk, which incognito pages must not
+  if (!tab || tab.id !== tabId || tab.incognito || isRestrictedUrl(tab.url)) return false;
+  if (isSwitcherBlockingCapture()) return false;
 
-    const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {
-      format: 'jpeg',
-      quality: 55
-    });
-    const shrunk = await shrinkScreenshot(dataUrl);
-    // Re-check tab URL in case it navigated while shrinking
-    const latestTab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!latestTab || latestTab.incognito || latestTab.url !== tab.url) return;
-    if (!(await arePreviewsEnabled())) return;
-    await setScreenshot(tabId, shrunk, tab.url);
-  } catch (error) {
-    // Ignore errors for restricted pages or closing windows
-  } finally {
-    captureInProgress = false;
-  }
+  lastCaptureAt = Date.now();
+  const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 55 });
+
+  // The picture is of whatever was in front, so drop it if the user has moved on
+  const latestTab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!latestTab?.active || !isSameSite(latestTab.url, tab.url)) return false;
+
+  const shrunk = await shrinkScreenshot(dataUrl);
+  if (!(await arePreviewsEnabled())) return false;
+  await setScreenshot(tabId, shrunk, latestTab.url);
+  return true;
 }
 
-function scheduleCaptureScreenshot(tabId, windowId, delay = 500) {
-  if (pendingCaptureTimeout) {
-    clearTimeout(pendingCaptureTimeout);
-  }
-  pendingCaptureTimeout = setTimeout(() => {
-    pendingCaptureTimeout = null;
-    captureScreenshot(tabId, windowId);
+function scheduleCaptureScreenshot(tabId, windowId, delay = 500, { refresh = false, tries = CAPTURE_TRIES } = {}) {
+  clearTimeout(pendingCaptures.get(windowId));
+  const timer = setTimeout(() => {
+    pendingCaptures.delete(windowId);
+    captureQueue = captureQueue
+      .then(() => captureScreenshot(tabId, windowId))
+      .then((saved) => {
+        // Many pages draw their content after loading, so take a second picture a little later
+        if (saved && refresh && !pendingCaptures.has(windowId)) {
+          scheduleCaptureScreenshot(tabId, windowId, 1500);
+        }
+      })
+      .catch(() => {
+        if (tries > 1 && !pendingCaptures.has(windowId)) {
+          scheduleCaptureScreenshot(tabId, windowId, 600, { refresh, tries: tries - 1 });
+        }
+      });
   }, delay);
+  pendingCaptures.set(windowId, timer);
 }
 
 async function openUrlInPopup(url, senderTab, sizePercent = 75) {
@@ -328,7 +341,11 @@ chrome.tabs.onActivated.addListener((activeInfo) => {
     await persistMRUOrder();
   });
 
-  scheduleCaptureScreenshot(tabId, windowId, 700);
+  // A page that is already loaded can be captured right away, so short visits count too
+  chrome.tabs
+    .get(tabId)
+    .then((tab) => scheduleCaptureScreenshot(tabId, windowId, tab.status === 'loading' ? 700 : 100))
+    .catch(() => {});
 });
 
 // Listen for tab removal to clean up MRU list, switcher flag, and cache
@@ -348,15 +365,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // Listen for tab updates (URL changes, page load completion)
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url) {
-    // Invalidate stale preview when the tab navigates to a new URL
+    // Drop the preview when the tab goes to another site. Within a site the next capture replaces it.
     const cached = tabScreenshotCache.get(tabId);
-    if (cached && cached.url && cached.url !== changeInfo.url) {
+    if (cached && cached.url && !isSameSite(cached.url, changeInfo.url)) {
       deleteScreenshot(tabId);
     }
   }
 
   if (changeInfo.status === 'complete' && tab.active && tab.windowId !== undefined) {
-    scheduleCaptureScreenshot(tabId, tab.windowId, 500);
+    scheduleCaptureScreenshot(tabId, tab.windowId, 100, { refresh: true });
   }
 });
 
@@ -369,6 +386,7 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
     if (tabs.length > 0) {
       bumpTabInMRU(tabs[0].id);
       await persistMRUOrder();
+      scheduleCaptureScreenshot(tabs[0].id, windowId, 300);
     }
   });
 });
@@ -396,10 +414,7 @@ const mruInitPromise = Promise.all([loadMRUOrder(), chrome.tabs.query({})])
     mruTabOrder = validMru.slice(0, MAX_MRU_ENTRIES);
     persistMRUOrder();
 
-    const activeTab = tabs.find((t) => t.active && t.windowId !== undefined);
-    if (activeTab) {
-      scheduleCaptureScreenshot(activeTab.id, activeTab.windowId, 500);
-    }
+    activeTabs.forEach((t) => scheduleCaptureScreenshot(t.id, t.windowId, 500));
   })
   .catch((error) => {
     console.error('MRU initialization failed:', error);
