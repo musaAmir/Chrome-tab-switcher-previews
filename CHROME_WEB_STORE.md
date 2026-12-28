@@ -28,8 +28,8 @@ KEY FEATURES:
 • Recent-tab (MRU) ordering so the tabs you actually use stay at the front
 • Locally captured screenshot previews for visited tabs
 • Live audio, muted, and pinned tab badges
-• Full title and domain status bar with compact keyboard hints
-• Dark, Light, and System themes with 7 accent colors and adjustable preview size
+• Clean, minimal panel with large previews that shows every tab in the window
+• Dark, Light, and System themes with 8 colors for the selected tab and three preview sizes
 • Floating Link Peek with automatic popup fallback for sites that block embedding
 
 KEYBOARD CONTROLS:

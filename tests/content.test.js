@@ -182,3 +182,27 @@ test('search filters the tabs', async () => {
   page.fire('keydown', 'Enter');
   assert.deepEqual(page.actions('switchToTab').map((m) => m.tabId), [3]);
 });
+
+test('Auto lists every tab, even when only one card fits', async () => {
+  const page = await load();
+  page.window.innerWidth = 320;
+  page.fire('keydown', 'Control', held);
+  await page.toggle();
+  assert.equal(page.root.querySelectorAll('.tab-switcher-card').length, 4);
+});
+
+test('a saved limit still shortens the list, but search covers every tab', async () => {
+  const page = await openHolding({ settings: { maxTabs: '3' } });
+  assert.equal(page.root.querySelectorAll('.tab-switcher-card').length, 3);
+  page.fire('keydown', 'f', held);
+  page.input().value = 'news';
+  page.input().dispatchEvent(new page.window.Event('input'));
+  assert.equal(page.root.querySelector('.tab-switcher-title-text').textContent, 'News');
+});
+
+test('the old default blue becomes gray, a color the user picked stays', async () => {
+  const old = await openHolding({ settings: { accentColor: 'blue' } });
+  assert.equal(old.root.getElementById('tab-switcher-overlay').style.getPropertyValue('--selected'), '');
+  const picked = await openHolding({ settings: { accentColor: 'purple' } });
+  assert.match(picked.root.getElementById('tab-switcher-overlay').style.getPropertyValue('--selected'), /#8b5cf6/);
+});

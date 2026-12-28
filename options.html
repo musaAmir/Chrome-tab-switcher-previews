@@ -3,214 +3,166 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tab Switcher Previews - Settings</title>
+  <title>Tab Switcher Previews</title>
+  <link rel="icon" href="icon32.png">
+  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="options.css">
 </head>
-<body>
-  <div class="container">
+<body class="theme-dark">
+  <main>
     <header>
-      <img src="icon48.png" alt="Tab Switcher Previews" class="logo">
       <h1>Tab Switcher Previews</h1>
-      <p class="version" id="versionLabel">Version 3.1.1</p>
+      <p class="lead" id="howTo"></p>
     </header>
 
-    <main>
-      <section class="settings-group info-section">
-        <h2>Shortcuts &amp; Controls</h2>
-        <div class="info-block">
-          <h3>Active Shortcuts</h3>
-          <div class="shortcut-list" id="shortcutList">
-            <div class="shortcut-row">
-              <span>Switch forward (recent tabs)</span>
-              <kbd id="shortcutForward">Ctrl+2</kbd>
-            </div>
-            <div class="shortcut-row">
-              <span>Switch backward</span>
-              <kbd id="shortcutBackward">Ctrl+3</kbd>
-            </div>
-            <div class="shortcut-row">
-              <span>Jump between your two most recent tabs</span>
-              <kbd id="shortcutLastTab">Alt+Q</kbd>
-            </div>
-          </div>
-          <p class="shortcut-note">You can customize these anytime in Chrome's extension shortcuts (note: Chrome reserves <kbd>Ctrl+Tab</kbd> for built-in tab cycling).</p>
-          <a href="#" id="shortcutsLinkTop" class="shortcuts-btn">Customize Shortcuts</a>
+    <div class="stage" id="stage" role="img" aria-label="Example of the switcher with your current look">
+      <div class="stage-page" id="stagePage"></div>
+      <div class="tab-switcher-container">
+        <div class="tab-switcher-grid" id="stageCards"></div>
+      </div>
+    </div>
+
+    <section>
+      <h2>Shortcuts</h2>
+      <div class="row">
+        <span class="label">Next tab</span>
+        <span class="keys" id="shortcutForward"></span>
+      </div>
+      <div class="row">
+        <span class="label">Previous tab</span>
+        <span class="keys" id="shortcutBackward"></span>
+      </div>
+      <div class="row">
+        <span class="label">Jump back to your last tab</span>
+        <span class="keys" id="shortcutLastTab"></span>
+      </div>
+      <div class="row">
+        <p class="hint">Chrome only lets you change these on its own shortcuts page.</p>
+        <button type="button" class="button" id="changeShortcuts">Change shortcuts</button>
+      </div>
+
+      <details id="ctrlTab">
+        <summary>Use Ctrl+Tab instead</summary>
+        <p id="ctrlTabOn" hidden>Ctrl+Tab opens the switcher. To go back, pick other keys with “Change shortcuts”.</p>
+        <div id="ctrlTabSteps">
+          <p>Chrome keeps Ctrl+Tab for itself, so no extension can set it for you. You can switch it over once by hand:</p>
+          <ol>
+            <li>
+              <span>Copy this code. It only changes this extension’s two keys.</span>
+              <pre id="ctrlTabCode"></pre>
+              <button type="button" class="button" id="copyCode">Copy code</button>
+            </li>
+            <li>
+              <span>Open Chrome’s extensions page, then press <span class="keys" id="consoleKeys"></span> there.</span>
+              <button type="button" class="button" id="openExtensions">Open extensions page</button>
+            </li>
+            <li><span>Click in the panel that opens, paste the code and press Enter. If Chrome blocks the paste, type <b>allow pasting</b>, press Enter and paste again.</span></li>
+          </ol>
+          <p class="hint">This uses a part of Chrome that isn’t official, so an update could undo it.</p>
         </div>
-        <div class="info-block">
-          <h3>Inside the Switcher</h3>
-          <div class="tips-grid">
-            <div class="tip-item"><kbd>/</kbd> / <kbd>F</kbd><span>Filter all open tabs</span></div>
-            <div class="tip-item"><kbd>1</kbd>–<kbd>9</kbd><span>Jump directly to a tab</span></div>
-            <div class="tip-item"><kbd>⌫</kbd> / <kbd>W</kbd><span>Close selected tab</span></div>
-            <div class="tip-item"><kbd>M</kbd><span>Mute or unmute tab</span></div>
-            <div class="tip-item"><kbd>←</kbd> <kbd>→</kbd><span>Move selection</span></div>
-            <div class="tip-item"><kbd>Esc</kbd><span>Close without switching</span></div>
-          </div>
+      </details>
+    </section>
+
+    <section>
+      <h2>Look</h2>
+      <div class="row">
+        <span class="label" id="themeLabel">Theme</span>
+        <div class="choice" role="radiogroup" aria-labelledby="themeLabel">
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="system"><span>Match system</span></label>
         </div>
-      </section>
-
-      <section class="settings-group">
-        <h2>Appearance</h2>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="theme">Theme</label>
-            <p class="setting-description">Choose the appearance of the tab switcher and Peek panel</p>
-          </div>
-          <select id="theme">
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-            <option value="system">System</option>
-          </select>
+      </div>
+      <div class="row">
+        <span class="label" id="sizeLabel">Size</span>
+        <div class="choice" role="radiogroup" aria-labelledby="sizeLabel">
+          <label><input type="radio" name="previewSize" value="80"><span>Small</span></label>
+          <label><input type="radio" name="previewSize" value="100"><span>Medium</span></label>
+          <label><input type="radio" name="previewSize" value="125"><span>Large</span></label>
         </div>
+      </div>
+      <div class="row">
+        <span class="label" id="colorLabel">Selected tab color</span>
+        <div class="colors" id="colors" role="radiogroup" aria-labelledby="colorLabel"></div>
+      </div>
+    </section>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="accentColor">Accent Color</label>
-            <p class="setting-description">Highlight color for selected tabs and indicators</p>
-          </div>
-          <div class="color-options" id="accentColor" role="group" aria-label="Accent color options">
-            <button type="button" class="color-btn" data-color="blue" style="background: #3b82f6;" title="Blue" aria-label="Blue accent color"></button>
-            <button type="button" class="color-btn" data-color="purple" style="background: #8b5cf6;" title="Purple" aria-label="Purple accent color"></button>
-            <button type="button" class="color-btn" data-color="pink" style="background: #ec4899;" title="Pink" aria-label="Pink accent color"></button>
-            <button type="button" class="color-btn" data-color="red" style="background: #ef4444;" title="Red" aria-label="Red accent color"></button>
-            <button type="button" class="color-btn" data-color="orange" style="background: #f97316;" title="Orange" aria-label="Orange accent color"></button>
-            <button type="button" class="color-btn" data-color="green" style="background: #22c55e;" title="Green" aria-label="Green accent color"></button>
-            <button type="button" class="color-btn" data-color="teal" style="background: #14b8a6;" title="Teal" aria-label="Teal accent color"></button>
-          </div>
+    <section>
+      <h2>Switching</h2>
+      <div class="row">
+        <span class="label" id="modeLabel">When you let go of the keys</span>
+        <div class="choice" role="radiogroup" aria-labelledby="modeLabel">
+          <label><input type="radio" name="switcherMode" value="hold"><span>Open the tab</span></label>
+          <label><input type="radio" name="switcherMode" value="sticky"><span>Stay open to search</span></label>
         </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="previewSize">Preview Size</label>
-            <p class="setting-description">Adjust the size of tab preview cards</p>
-          </div>
-          <div class="slider-control">
-            <input type="range" id="previewSize" min="75" max="150" step="5" value="100">
-            <span class="slider-value" id="previewSizeValue">100%</span>
-          </div>
+      </div>
+      <div class="row">
+        <label class="label" for="maxTabs">Tabs to include</label>
+        <select id="maxTabs">
+          <option value="auto">All tabs</option>
+          <option value="3">3 most recent</option>
+          <option value="5">5 most recent</option>
+          <option value="7">7 most recent</option>
+          <option value="10">10 most recent</option>
+          <option value="15">15 most recent</option>
+        </select>
+      </div>
+      <div class="row">
+        <div>
+          <label class="label" for="showPreviews">Show page previews</label>
+          <p class="hint">Taken when you visit a tab and kept only on this computer. Turning this off deletes them.</p>
         </div>
-      </section>
+        <label class="toggle"><input type="checkbox" id="showPreviews"><span></span></label>
+      </div>
+    </section>
 
-      <section class="settings-group">
-        <h2>Behavior</h2>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="switcherMode">Switcher Mode</label>
-            <p class="setting-description">Hold modifier &amp; release to switch fast, or tap to keep open with live search</p>
-          </div>
-          <select id="switcherMode">
-            <option value="hold">Hold &amp; Release</option>
-            <option value="sticky">Tap &amp; Stay Open</option>
-          </select>
+    <section>
+      <h2>Link Peek</h2>
+      <div class="row">
+        <div>
+          <label class="label" for="peekEnabled">Look at a link without leaving the page</label>
+          <p class="hint" id="peekHint"></p>
         </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="maxTabs">Maximum Tabs</label>
-            <p class="setting-description">Maximum cards shown before searching (auto fits your screen width)</p>
-          </div>
-          <select id="maxTabs">
-            <option value="auto">Auto (fit to screen)</option>
-            <option value="3">3 tabs</option>
-            <option value="5">5 tabs</option>
-            <option value="7">7 tabs</option>
-            <option value="10">10 tabs</option>
-            <option value="15">15 tabs</option>
-          </select>
+        <label class="toggle"><input type="checkbox" id="peekEnabled"><span></span></label>
+      </div>
+      <div id="peekOptions">
+        <div class="row">
+          <label class="label" for="peekModifier">Key to hold</label>
+          <select id="peekModifier"></select>
         </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="showPreviews">Show Tab Previews</label>
-            <p class="setting-description">Display locally captured screenshots of visited tabs. Turning this off stops capturing and deletes saved ones</p>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="showPreviews" checked>
-            <span class="toggle-slider"></span>
-          </label>
+        <div class="row">
+          <label class="label" for="peekSize">Preview size</label>
+          <div class="slider"><input type="range" id="peekSize" min="40" max="96"><output id="peekSizeValue"></output></div>
         </div>
-      </section>
-
-      <section class="settings-group">
-        <h2>Link Peek</h2>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label for="peekEnabled">Enable Link Peek</label>
-            <p class="setting-description">Hold a modifier key and click any link to preview it in a floating panel</p>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="peekEnabled" checked>
-            <span class="toggle-slider"></span>
-          </label>
+        <div class="row">
+          <label class="label" for="peekBlur">Blur the page behind</label>
+          <div class="slider"><input type="range" id="peekBlur" min="0" max="20"><output id="peekBlurValue"></output></div>
         </div>
+      </div>
+    </section>
 
-        <div class="peek-dependent" id="peekDependent">
-          <div class="setting-item">
-            <div class="setting-info">
-              <label for="peekModifier">Modifier Key</label>
-              <p class="setting-description">Hold only this key while clicking a link to open Peek</p>
-            </div>
-            <select id="peekModifier">
-              <option value="Alt">Option / Alt</option>
-              <option value="Meta">Command / Win</option>
-              <option value="Control">Control</option>
-              <option value="Shift">Shift</option>
-            </select>
-          </div>
-
-          <div class="setting-item">
-            <div class="setting-info">
-              <label for="peekSize">Window Size</label>
-              <p class="setting-description">Size of the floating Peek panel</p>
-            </div>
-            <div class="slider-control">
-              <input type="range" id="peekSize" min="40" max="96" step="1" value="75">
-              <span class="slider-value" id="peekSizeValue">75%</span>
-            </div>
-          </div>
-
-          <div class="setting-item">
-            <div class="setting-info">
-              <label for="peekBlur">Background Blur</label>
-              <p class="setting-description">Blur intensity behind the Peek panel</p>
-            </div>
-            <div class="slider-control">
-              <input type="range" id="peekBlur" min="0" max="20" step="1" value="4">
-              <span class="slider-value" id="peekBlurValue">4px</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="settings-group">
-        <h2>Data &amp; Maintenance</h2>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label>Preview Cache</label>
-            <p class="setting-description">Remove all locally cached tab screenshot thumbnails</p>
-          </div>
-          <button type="button" id="clearCacheBtn" class="secondary-btn">Clear Cache</button>
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <label>Reset Settings</label>
-            <p class="setting-description">Restore all appearance, behavior, and Peek options to defaults</p>
-          </div>
-          <button type="button" id="resetSettingsBtn" class="secondary-btn">Reset to Defaults</button>
-        </div>
-      </section>
-    </main>
+    <section>
+      <details>
+        <summary>Keys you can use while the switcher is open</summary>
+        <dl>
+          <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Move between tabs</dd></div>
+          <div><dt><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Open that tab</dd></div>
+          <div><dt><kbd>/</kbd> or <kbd>F</kbd></dt><dd>Search your tabs</dd></div>
+          <div><dt><kbd>W</kbd></dt><dd>Close the tab</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Mute or unmute the tab</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Close the switcher</dd></div>
+        </dl>
+      </details>
+    </section>
 
     <footer>
-      <p class="save-status" id="saveStatus" aria-live="polite"></p>
+      <button type="button" class="button" id="clearCacheBtn">Delete saved previews</button>
+      <button type="button" class="button" id="resetSettingsBtn">Reset all settings</button>
+      <span class="version" id="versionLabel"></span>
     </footer>
-  </div>
+  </main>
 
+  <p class="status" id="saveStatus" role="status"></p>
   <script src="options.js"></script>
 </body>
 </html>

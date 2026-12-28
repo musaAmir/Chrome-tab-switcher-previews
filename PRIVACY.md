@@ -6,7 +6,7 @@ Tab Switcher Previews processes browsing data strictly locally on your device to
 
 - Open tab metadata (title, URL, favicon, pinned/audible/muted state, and window membership)
 - Visible-tab screenshots captured locally to render preview thumbnails
-- User preferences for theme, accent color, preview size, switcher mode, and Peek settings
+- User preferences for theme, selected tab color, preview size, switcher mode, and Peek settings
 
 ## How data is used
 
@@ -28,8 +28,8 @@ Tab Switcher Previews processes browsing data strictly locally on your device to
 ## Storage & user control
 
 - Screenshot cache entries are automatically capped and pruned (max 25 thumbnails)
-- Turning off **Show Tab Previews** stops capturing screenshots and deletes the saved ones
-- You can clear the local preview cache or reset all settings anytime from **Settings → Data & Maintenance**
+- Turning off **Show page previews** stops capturing screenshots and deletes the saved ones
+- You can clear the local preview cache or reset all settings anytime at the bottom of the settings page
 
 ## Optional Link Peek behavior
 

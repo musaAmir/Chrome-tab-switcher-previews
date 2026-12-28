@@ -8,11 +8,11 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
 - **Live Page Previews** — Captures local screenshot thumbnails automatically as you browse (with theme-aware placeholders for unvisited tabs).
 - **Last-Tab Shortcut (`Alt+Q`)** — Jump straight back and forth between your two most recent tabs, on any page, without opening the switcher.
 - **Instant Tab Search (`/` or `F`)** — Press `/` or `F` (or switch to Tap & Stay Open mode) to filter every open tab in your window by title or site.
-- **Quick Tab Actions** — Press `Backspace` / `W` or middle-click to close tabs, press `M` or click the audio badge to mute/unmute, and press `1`–`9` to jump straight to any card.
+- **Quick Tab Actions** — Press `Backspace` / `W` or middle-click to close tabs, press `M` or click the audio badge to mute/unmute, and press `1`–`9` to jump straight to any of the first nine tabs.
 - **Two Switching Modes** — Classic **Hold & Release** (fast Alt-Tab style) or **Tap & Stay Open** for interactive browsing and filtering.
 - **Floating Link Peek** — Hold a modifier key (configurable, or toggleable off) and click any link to preview it in a floating panel with Copy Link, Open in Tab, and automatic popup fallback for sites that block embedding.
 - **Works on Restricted Pages** — Pressing your shortcut on `chrome://`, New Tab, or Web Store pages jumps straight to your previous tab instead of doing nothing.
-- **Customizable & Private** — Dark, Light, and System themes, 7 accent colors, adjustable card size, preview cache clearing, and 100% local storage with zero tracking.
+- **Customizable & Private** — Dark, Light, and System themes, 8 colors for the selected tab, three preview sizes, preview cache clearing, and 100% local storage with zero tracking.
 
 ## Keyboard Controls
 
@@ -26,6 +26,10 @@ A fast, keyboard-first tab switcher for Chrome with live page previews, instant 
   - `Backspace` / `Delete` / `W` / Middle-click / `×`: Close tab
   - `M` / Click audio badge: Mute or unmute tab
   - `Esc` / Click outside: Close without switching (Windows and some Linux desktops keep `Alt+Esc` for themselves, so click outside while `Alt` is held)
+
+### Using Ctrl+Tab
+
+Chrome keeps `Ctrl+Tab` for itself: an extension can't set it, not even as a default, and the shortcuts page doesn't accept it. It can be switched over once by hand. The steps and the code to paste are in the extension's settings under **Use Ctrl+Tab instead**. They rely on an unofficial part of Chrome, so an update could undo it.
 
 ## Privacy
 
